@@ -4,6 +4,7 @@ using SmartEmergency.API.Middleware;
 using SmartEmergency.Application.DependencyInjection;
 using SmartEmergency.Application.Notifications.Interfaces;
 using SmartEmergency.Infrastructure.DependencyInjection;
+using SmartEmergency.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,4 +74,7 @@ app.MapControllers();
 
 app.MapHub<EmergencyHub>("/hubs/emergency");
 
+// First admin account (development only)
+if (app.Environment.IsDevelopment())
+    await app.Services.SeedAdminAsync(app.Configuration);
 app.Run();

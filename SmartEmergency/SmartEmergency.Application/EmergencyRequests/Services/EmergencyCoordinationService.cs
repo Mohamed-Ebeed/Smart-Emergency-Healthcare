@@ -308,10 +308,29 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
         var request = await _db.EmergencyRequests
             .AsNoTracking()
             .Where(r => r.EmergencyRequestId == requestId)
-            .Select(r => new { r.Latitude, r.Longitude })
+                        .Select(r => new { r.Latitude, r.Longitude, r.CurrentStatus })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException(
                 "Emergency request not found.");
+
+        // Only for requests still looking for a hospital (not closed / cancelled / already accepted)
+        if (request.CurrentStatus != RequestStatus.Confirmed &&
+            request.CurrentStatus != RequestStatus.SentToHospital)
+        {
+            throw new InvalidOperationException(
+                $"Can't look for a hospital when the request is {request.CurrentStatus}.");
+        }
+
+        var alreadyAccepted = await _db.EmergencyHospitalAssignments
+            .AnyAsync(a =>
+                a.EmergencyRequestId == requestId &&
+                a.AssignmentStatus == AssignmentStatus.Accepted, ct);
+
+        if (alreadyAccepted)
+        {
+            throw new InvalidOperationException(
+                "A hospital already accepted this request.");
+        }
 
         var triedHospitalIds = await _db.EmergencyHospitalAssignments
             .Where(a => a.EmergencyRequestId == requestId)

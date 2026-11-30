@@ -110,7 +110,8 @@ public class NotificationService : INotificationService
                 EmergencyRequestId = request.EmergencyRequestId,
                 Title = "Emergency Request Submitted",
                 Message = "An emergency request has been submitted for your emergency contact.",
-                Channel = NotificationChannel.InApp
+                // Contacts are not users, so they can't get in-app notifications
+                Channel = NotificationChannel.SMS
             });
         }
 
@@ -137,16 +138,20 @@ public class NotificationService : INotificationService
             }
         };
 
-        foreach (var contact in request.Patient.EmergencyContacts)
+        // Contacts get SMS only for the important steps (not every status change)
+        if (ContactStatuses.Contains(request.CurrentStatus))
         {
-            notifications.Add(new Notification
+            foreach (var contact in request.Patient.EmergencyContacts)
             {
-                EmergencyContactId = contact.EmergencyContactId,
-                EmergencyRequestId = request.EmergencyRequestId,
-                Title = "Emergency Request Status Updated",
-                Message = $"The emergency request status has been updated to: {request.CurrentStatus}.",
-                Channel = NotificationChannel.InApp
-            });
+                notifications.Add(new Notification
+                {
+                    EmergencyContactId = contact.EmergencyContactId,
+                    EmergencyRequestId = request.EmergencyRequestId,
+                    Title = "Emergency Request Status Updated",
+                    Message = $"The emergency request status has been updated to: {request.CurrentStatus}.",
+                    Channel = NotificationChannel.SMS
+                });
+            }
         }
 
         await SaveAndSendAsync(notifications, cancellationToken);
@@ -261,6 +266,17 @@ public class NotificationService : INotificationService
                 "Emergency request not found.");
     }
 
+    private static readonly RequestStatus[] ContactStatuses =
+ {
+        RequestStatus.AmbulanceAssigned,
+        RequestStatus.AtHospital,
+        RequestStatus.Completed,
+        RequestStatus.Cancelled
+    };
+
+    // Saves the notifications, then tries to deliver each one.
+    // SentAt is set only when the sender really delivered it, so a contact SMS
+    // stays pending (SentAt = null) until an SMS sender is added
     private async Task SaveAndSendAsync(
         List<Notification> notifications,
         CancellationToken ct)
@@ -268,17 +284,46 @@ public class NotificationService : INotificationService
         _db.Notifications.AddRange(notifications);
         await _db.SaveChangesAsync(ct);
 
-        foreach (var notification in notifications.Where(
-                     n => n.RecipientUserId != null &&
-                          n.Channel == NotificationChannel.InApp))
+        var contactIds = notifications
+            .Where(n => n.EmergencyContactId != null)
+            .Select(n => n.EmergencyContactId!.Value)
+            .Distinct()
+            .ToList();
+
+        var contactPhones = await _db.EmergencyContacts
+            .AsNoTracking()
+            .Where(c => contactIds.Contains(c.EmergencyContactId))
+            .ToDictionaryAsync(c => c.EmergencyContactId, c => c.PhoneNumber, ct);
+
+        var anySent = false;
+
+        foreach (var notification in notifications)
         {
-            await _sender.SendAsync(
-                notification.RecipientUserId!,
+            // User = user id (in-app), contact = phone number (SMS)
+            var recipient = notification.RecipientUserId
+                ?? (notification.EmergencyContactId is { } id && contactPhones.TryGetValue(id, out var phone)
+                    ? phone
+                    : null);
+
+            if (string.IsNullOrWhiteSpace(recipient))
+                continue;
+
+            var sent = await _sender.SendAsync(
+                recipient,
                 notification.Title,
                 notification.Message,
                 notification.Channel,
                 ct);
+
+            if (sent)
+            {
+                notification.SentAt = DateTime.UtcNow;
+                anySent = true;
+            }
         }
+
+        if (anySent)
+            await _db.SaveChangesAsync(ct);
     }
 
     private static NotificationDto MapToDto(Notification notification)

@@ -165,15 +165,20 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                     break;
 
                 case Roles.Operator:
+                    // Operator confirms / invalidates new requests,
+                    // and can cancel a request that no hospital accepted yet (e.g. all hospitals rejected)
                     var isAllowedOperatorTransition =
-                        request.CurrentStatus == RequestStatus.Submitted &&
-                        (newStatus == RequestStatus.Confirmed ||
-                         newStatus == RequestStatus.Invalid);
+                        (request.CurrentStatus == RequestStatus.Submitted &&
+                         (newStatus == RequestStatus.Confirmed ||
+                          newStatus == RequestStatus.Invalid)) ||
+                        ((request.CurrentStatus == RequestStatus.Confirmed ||
+                          request.CurrentStatus == RequestStatus.SentToHospital) &&
+                         newStatus == RequestStatus.Cancelled);
 
                     if (!isAllowedOperatorTransition)
                     {
                         throw new UnauthorizedAccessException(
-                            "Operators can only confirm or invalidate submitted requests.");
+                            "Operators can only confirm or invalidate submitted requests, or cancel requests before an ambulance is assigned.");
                     }
                     break;
 
@@ -187,8 +192,11 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                          newStatus == RequestStatus.PickedUp) ||
                         (request.CurrentStatus == RequestStatus.PickedUp &&
                          newStatus == RequestStatus.GoingToHospital) ||
-                        (request.CurrentStatus == RequestStatus.GoingToHospital &&
-                         newStatus == RequestStatus.AtHospital);
+                                                (request.CurrentStatus == RequestStatus.GoingToHospital &&
+                         newStatus == RequestStatus.AtHospital) ||
+                        // Paramedic closes the case after handing the patient to the hospital
+                        (request.CurrentStatus == RequestStatus.AtHospital &&
+                         newStatus == RequestStatus.Completed);
 
                     if (!isAllowedParamedicTransition)
                     {
@@ -225,6 +233,7 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
             UpdateStatus(request, newStatus, userId, null);
 
             Ambulance? releasedAmbulance = null;
+            var cancelledHospitalAssignments = new List<EmergencyHospitalAssignment>();
 
             if (newStatus == RequestStatus.Completed ||
                 newStatus == RequestStatus.Cancelled)
@@ -234,6 +243,23 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                         requestId,
                         newStatus,
                         cancellationToken);
+            }
+
+            // Cancelled: a hospital still waiting must not answer anymore
+            if (newStatus == RequestStatus.Cancelled)
+            {
+                cancelledHospitalAssignments = await _db.EmergencyHospitalAssignments
+                    .Where(a =>
+                        a.EmergencyRequestId == requestId &&
+                        a.AssignmentStatus == AssignmentStatus.Pending)
+                    .ToListAsync(cancellationToken);
+
+                foreach (var assignment in cancelledHospitalAssignments)
+                {
+                    assignment.AssignmentStatus = AssignmentStatus.Cancelled;
+                    assignment.RespondedAt = DateTime.UtcNow;
+                    assignment.ResponseNotes = "Request cancelled";
+                }
             }
 
             await _db.SaveChangesAsync(cancellationToken);
@@ -247,6 +273,15 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                 newStatus,
                 cancellationToken);
 
+            foreach (var assignment in cancelledHospitalAssignments)
+            {
+                await _realtime.HospitalAssignmentChangedAsync(
+                    assignment.HospitalId,
+                    requestId,
+                    assignment.EmergencyHospitalAssignmentId,
+                    AssignmentStatus.Cancelled,
+                    cancellationToken);
+            }
             if (releasedAmbulance != null)
             {
                 await _realtime.AmbulanceChangedAsync(

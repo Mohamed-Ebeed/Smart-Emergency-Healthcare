@@ -29,11 +29,19 @@ public class AmbulanceService : IAmbulanceService
     {
         ValidationHelper.Validate(dto);
 
-        var hospitalExists = await _db.Hospitals
-            .AnyAsync(h => h.HospitalId == dto.HospitalId, ct);
+        var hospital = await _db.Hospitals
+     .AsNoTracking()
+     .Where(h => h.HospitalId == dto.HospitalId)
+     .Select(h => new { h.IsActive })
+     .FirstOrDefaultAsync(ct);
 
-        if (!hospitalExists)
+        if (hospital is null)
             throw new InvalidOperationException("Hospital not found.");
+
+        // No new ambulances for a deactivated hospital
+        if (!hospital.IsActive)
+            throw new InvalidOperationException(
+                "Can't add an ambulance to an inactive hospital.");
 
         var vehicleNumber = dto.VehicleNumber.Trim();
 
@@ -238,8 +246,26 @@ public class AmbulanceService : IAmbulanceService
         if (ambulance is null)
             return false;
 
+        // Keep the last known location on the ambulance
         ambulance.LastKnownLatitude = dto.Latitude;
         ambulance.LastKnownLongitude = dto.Longitude;
+
+        // And save every update in the location history (linked to the active request if any)
+        var activeRequestId = await _db.AmbulanceAssignments
+            .Where(a => a.AmbulanceId == ambulanceId &&
+                        a.CompletedAt == null &&
+                        a.AssignmentStatus == AssignmentStatus.Accepted)
+            .Select(a => (long?)a.EmergencyRequestId)
+            .FirstOrDefaultAsync(ct);
+
+        _db.AmbulanceLocationHistories.Add(new AmbulanceLocationHistory
+        {
+            AmbulanceId = ambulanceId,
+            EmergencyRequestId = activeRequestId,
+            Latitude = dto.Latitude,
+            Longitude = dto.Longitude,
+            RecordedAt = DateTime.UtcNow
+        });
 
         await _db.SaveChangesAsync(ct);
 

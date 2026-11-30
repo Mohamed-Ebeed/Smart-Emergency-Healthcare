@@ -104,6 +104,93 @@ public class AmbulancesController : ControllerBase
             ambulanceId, ct));
     }
 
+    [HttpPost]
+    [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
+    [EndpointSummary("Add a new ambulance to a hospital")]
+    [EndpointDescription("Vehicle number must be unique and the hospital must be active. Hospital staff can only add to their own hospital.")]
+    [ProducesResponseType(typeof(AmbulanceDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AmbulanceDto>> Create(
+    [FromBody] CreateAmbulanceDto body,
+    CancellationToken ct)
+    {
+        await EnsureCanManageAmbulanceAsync(body.HospitalId, ct);
+
+        var created = await _ambulances.CreateAsync(body, ct);
+
+        return CreatedAtAction(
+            nameof(GetById),
+            new { ambulanceId = created.AmbulanceId },
+            created);
+    }
+
+    [HttpPut("{ambulanceId:int}")]
+    [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
+    [EndpointSummary("Update ambulance vehicle number")]
+    [ProducesResponseType(typeof(AmbulanceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AmbulanceDto>> Update(
+        int ambulanceId,
+        [FromBody] UpdateAmbulanceDto body,
+        CancellationToken ct)
+    {
+        var ambulance = await GetAmbulanceOrThrowAsync(ambulanceId, ct);
+
+        await EnsureCanManageAmbulanceAsync(ambulance.HospitalId, ct);
+
+        return Ok(await _ambulances.UpdateAsync(ambulanceId, body, ct));
+    }
+
+    [HttpPatch("{ambulanceId:int}/active")]
+    [Authorize(Roles = Roles.Operator + "," + Roles.HospitalStaff + "," + Roles.Admin)]
+    [EndpointSummary("Activate or deactivate an ambulance")]
+    [EndpointDescription("Deactivate = Offline, activate = Available. A busy ambulance can't be deactivated.")]
+    [ProducesResponseType(typeof(AmbulanceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AmbulanceDto>> SetActive(
+        int ambulanceId,
+        [FromBody] SetAmbulanceActiveRequest body,
+        CancellationToken ct)
+    {
+        var ambulance = await GetAmbulanceOrThrowAsync(ambulanceId, ct);
+
+        await EnsureCanManageAmbulanceAsync(ambulance.HospitalId, ct);
+
+        await _ambulances.SetActiveAsync(ambulanceId, body.IsActive!.Value, ct);
+
+        return Ok(await GetAmbulanceOrThrowAsync(ambulanceId, ct));
+    }
+
+    [HttpPut("{ambulanceId:int}/location")]
+    [Authorize(Roles = Roles.Paramedic + "," + Roles.Admin)]
+    [EndpointSummary("Update ambulance location")]
+    [EndpointDescription("Sent from the paramedic device. Saves the last known location and adds a row to the location history.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateLocation(
+        int ambulanceId,
+        [FromBody] UpdateAmbulanceLocationDto body,
+        CancellationToken ct)
+    {
+        var ambulance = await GetAmbulanceOrThrowAsync(ambulanceId, ct);
+
+        // Paramedic of the same hospital (checked inside), admin any
+        await EnsureCanAccessHospitalAsync(ambulance.HospitalId, ct);
+
+        await _ambulances.UpdateLocationAsync(ambulanceId, body, ct);
+
+        return NoContent();
+    }
     private async Task EnsureCanAccessHospitalAsync(
         int hospitalId,
         CancellationToken ct)
@@ -184,4 +271,10 @@ public class ChangeAmbulanceStatusRequest
     [EnumDataType(typeof(AmbulanceStatus))]
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public AmbulanceStatus? Status { get; set; }
+}
+
+public class SetAmbulanceActiveRequest
+{
+    [Required]
+    public bool? IsActive { get; set; }
 }
