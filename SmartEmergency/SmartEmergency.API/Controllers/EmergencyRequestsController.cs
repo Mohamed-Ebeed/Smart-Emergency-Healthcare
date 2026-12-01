@@ -244,10 +244,12 @@ public class EmergencyRequestsController : ControllerBase
             ct));
 
     [HttpPost("{requestId:long}/ambulance-assignments")]
-    [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
+    [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
     [EndpointSummary("Assign an ambulance and a paramedic to a request")]
+    [EndpointDescription("Only staff of the hospital that accepted the request can assign its ambulance and paramedic. Admin can also assign.")]
     [ProducesResponseType(typeof(AmbulanceAssignmentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AmbulanceAssignmentDto>> AssignAmbulance(
@@ -255,7 +257,11 @@ public class EmergencyRequestsController : ControllerBase
         [FromBody] AssignAmbulanceDto body,
         CancellationToken ct)
         => Ok(await _coordination.AssignAmbulanceAsync(
-            requestId, body, GetUserId(), ct));
+            requestId,
+            body,
+            GetUserId(),
+            User.IsInRole(Roles.Admin),
+            ct));
 
     [HttpGet("{requestId:long}/next-hospital")]
     [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]

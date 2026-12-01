@@ -53,7 +53,8 @@ public interface IEmergencyCoordinationService
     Task<AmbulanceAssignmentDto> AssignAmbulanceAsync(
         long requestId,
         AssignAmbulanceDto dto,
-        string operatorUserId,
+        string userId,
+        bool isAdmin,
         CancellationToken ct = default);
 
     Task<List<AmbulanceAssignmentDto>> GetAmbulanceAssignmentsAsync(

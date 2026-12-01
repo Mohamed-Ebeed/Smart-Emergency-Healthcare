@@ -429,14 +429,15 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             ct);
     }
 
+
+
     public async Task<AmbulanceAssignmentDto> AssignAmbulanceAsync(
         long requestId,
         AssignAmbulanceDto dto,
-        string operatorUserId,
+        string userId,
+        bool isAdmin,
         CancellationToken ct = default)
     {
-        ValidationHelper.Validate(dto);
-
         var request = await _db.EmergencyRequests
             .FirstOrDefaultAsync(
                 r => r.EmergencyRequestId == requestId, ct)
@@ -462,6 +463,22 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             throw new InvalidOperationException(
                 "A hospital must accept the request before assigning an ambulance.");
         }
+
+        // Only staff belonging to the accepted hospital can assign.
+        // Admin is allowed to assign regardless of hospital.
+        if (!isAdmin)
+        {
+            var staffHospitalId =
+                await GetHospitalStaffHospitalIdAsync(userId, ct);
+
+            if (staffHospitalId != acceptedHospitalId.Value)
+            {
+                throw new UnauthorizedAccessException(
+                    "You can only assign an ambulance for your own hospital.");
+            }
+        }
+
+        ValidationHelper.Validate(dto);
 
         var requestHasActiveAssignment =
             await _db.AmbulanceAssignments.AnyAsync(a =>
@@ -540,7 +557,7 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             EmergencyRequestId = requestId,
             AmbulanceId = ambulance.AmbulanceId,
             ParamedicId = paramedic.ParamedicId,
-            AssignedByUserId = operatorUserId,
+            AssignedByUserId = userId,
             AssignmentStatus = AssignmentStatus.Accepted,
             AssignedAt = now
         };
@@ -562,7 +579,7 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
         AddStatusChange(
             request,
             RequestStatus.AmbulanceAssigned,
-            operatorUserId,
+            userId,
             $"Ambulance {ambulance.VehicleNumber} assigned");
 
         await _db.SaveChangesAsync(ct);
@@ -594,10 +611,12 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
 
         return await GetAmbulanceAssignmentAsync(
             assignment.AmbulanceAssignmentId,
-            operatorUserId,
-            Roles.Operator,
+            userId,
+            isAdmin ? Roles.Admin : Roles.HospitalStaff,
             ct);
     }
+
+
 
     public async Task<List<AmbulanceAssignmentDto>> GetAmbulanceAssignmentsAsync(
         long requestId,
