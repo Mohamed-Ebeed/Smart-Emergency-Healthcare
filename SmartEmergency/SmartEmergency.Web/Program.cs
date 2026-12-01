@@ -1,6 +1,7 @@
 
 using SmartEmergency.Application.DependencyInjection;
 using SmartEmergency.Infrastructure.DependencyInjection;
+using SmartEmergency.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,4 +34,7 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+// First admin account (development only)
+if (app.Environment.IsDevelopment())
+    await app.Services.SeedAdminAsync(app.Configuration);
 app.Run();

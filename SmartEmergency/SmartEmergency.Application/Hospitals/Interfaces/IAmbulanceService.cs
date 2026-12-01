@@ -12,4 +12,8 @@ public interface IAmbulanceService
     Task<bool> SetActiveAsync(int ambulanceId, bool isActive, CancellationToken ct = default);
     Task<bool> ChangeStatusAsync(int ambulanceId, AmbulanceStatus status, CancellationToken ct = default);
     Task<bool> UpdateLocationAsync(int ambulanceId, UpdateAmbulanceLocationDto dto, CancellationToken ct = default);
+    Task<bool> IsAssignedToActiveParamedicAsync(
+    int ambulanceId,
+    string paramedicUserId,
+    CancellationToken ct = default);
 }
