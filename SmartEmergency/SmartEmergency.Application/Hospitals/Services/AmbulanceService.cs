@@ -1,5 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartEmergency.Application.Common.Interfaces;
 using SmartEmergency.Application.Hospitals.DTOs;
 using SmartEmergency.Application.Hospitals.Interfaces;
@@ -14,13 +15,16 @@ public class AmbulanceService : IAmbulanceService
 {
     private readonly IAppDbContext _db;
     private readonly IRealtimeNotifier _realtime;
+    private readonly ILogger<AmbulanceService> _logger;
 
     public AmbulanceService(
         IAppDbContext db,
-        IRealtimeNotifier realtime)
+        IRealtimeNotifier realtime,
+        ILogger<AmbulanceService> logger)
     {
         _db = db;
         _realtime = realtime;
+        _logger = logger;
     }
 
     public async Task<AmbulanceDto> CreateAsync(
@@ -30,15 +34,14 @@ public class AmbulanceService : IAmbulanceService
         ValidationHelper.Validate(dto);
 
         var hospital = await _db.Hospitals
-     .AsNoTracking()
-     .Where(h => h.HospitalId == dto.HospitalId)
-     .Select(h => new { h.IsActive })
-     .FirstOrDefaultAsync(ct);
+            .AsNoTracking()
+            .Where(h => h.HospitalId == dto.HospitalId)
+            .Select(h => new { h.IsActive })
+            .FirstOrDefaultAsync(ct);
 
         if (hospital is null)
             throw new InvalidOperationException("Hospital not found.");
 
-        // No new ambulances for a deactivated hospital
         if (!hospital.IsActive)
             throw new InvalidOperationException(
                 "Can't add an ambulance to an inactive hospital.");
@@ -180,7 +183,7 @@ public class AmbulanceService : IAmbulanceService
 
         await _db.SaveChangesAsync(ct);
 
-        await PushLiveAsync(ambulance, ct);
+        await TryPushLiveAsync(ambulance);
 
         return true;
     }
@@ -227,7 +230,7 @@ public class AmbulanceService : IAmbulanceService
 
         await _db.SaveChangesAsync(ct);
 
-        await PushLiveAsync(ambulance, ct);
+        await TryPushLiveAsync(ambulance);
 
         return true;
     }
@@ -246,11 +249,9 @@ public class AmbulanceService : IAmbulanceService
         if (ambulance is null)
             return false;
 
-        // Keep the last known location on the ambulance
         ambulance.LastKnownLatitude = dto.Latitude;
         ambulance.LastKnownLongitude = dto.Longitude;
 
-        // And save every update in the location history (linked to the active request if any)
         var activeRequestId = await _db.AmbulanceAssignments
             .Where(a => a.AmbulanceId == ambulanceId &&
                         a.CompletedAt == null &&
@@ -269,15 +270,15 @@ public class AmbulanceService : IAmbulanceService
 
         await _db.SaveChangesAsync(ct);
 
-        await PushLiveAsync(ambulance, ct);
+        await TryPushLiveAsync(ambulance);
 
         return true;
     }
 
     public Task<bool> IsAssignedToActiveParamedicAsync(
-    int ambulanceId,
-    string paramedicUserId,
-    CancellationToken ct = default)
+        int ambulanceId,
+        string paramedicUserId,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(paramedicUserId))
             return Task.FromResult(false);
@@ -290,9 +291,6 @@ public class AmbulanceService : IAmbulanceService
                  a.AssignmentStatus == AssignmentStatus.Accepted,
             ct);
     }
-
-
- 
 
     private Task<bool> HasActiveAssignmentAsync(
         int ambulanceId,
@@ -318,6 +316,23 @@ public class AmbulanceService : IAmbulanceService
                 ChangedAt = DateTime.UtcNow,
                 Notes = notes
             });
+    }
+
+    private async Task TryPushLiveAsync(Ambulance ambulance)
+    {
+        try
+        {
+            await PushLiveAsync(
+                ambulance,
+                CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to publish live update for ambulance {AmbulanceId}. Database changes were already saved.",
+                ambulance.AmbulanceId);
+        }
     }
 
     private async Task PushLiveAsync(
