@@ -2,6 +2,7 @@
 using SmartEmergency.Application.DependencyInjection;
 using SmartEmergency.Infrastructure.DependencyInjection;
 using SmartEmergency.Infrastructure.Identity;
+using SmartEmergency.Web.Services.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +13,16 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // MVC
 builder.Services.AddControllersWithViews();
 
+
+builder.Services.AddHttpClient<ApiClient>(client =>
+{
+    client.BaseAddress = new Uri(
+        builder.Configuration["ApiSettings:BaseUrl"]!);
+});
+
+
 var app = builder.Build();
+
 
 // HTTP Request Pipeline
 if (!app.Environment.IsDevelopment())
