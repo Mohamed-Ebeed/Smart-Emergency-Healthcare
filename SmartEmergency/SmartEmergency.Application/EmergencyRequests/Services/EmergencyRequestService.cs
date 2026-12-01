@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartEmergency.Application.Common.Interfaces;
 using SmartEmergency.Application.Notifications.Interfaces;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
@@ -21,15 +22,18 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
         private readonly IAppDbContext _db;
         private readonly INotificationService _notificationService;
         private readonly IRealtimeNotifier _realtime;
+        private readonly ILogger<EmergencyRequestService> _logger;
 
         public EmergencyRequestService(
             IAppDbContext db,
             INotificationService notificationService,
-            IRealtimeNotifier realtime)
+            IRealtimeNotifier realtime,
+            ILogger<EmergencyRequestService> logger)
         {
             _db = db;
             _notificationService = notificationService;
             _realtime = realtime;
+            _logger = logger;
         }
 
         public async Task<EmergencyRequestDto> CreateAsync(
@@ -81,14 +85,21 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
 
             await _db.SaveChangesAsync(cancellationToken);
 
-            await _notificationService.NotifyEmergencyRequestSubmittedAsync(
+            await TryPostCommitActionAsync(
+                "Notify emergency request submitted",
                 request.EmergencyRequestId,
-                cancellationToken);
+                ct => _notificationService
+                    .NotifyEmergencyRequestSubmittedAsync(
+                        request.EmergencyRequestId,
+                        ct));
 
-            await _realtime.RequestStatusChangedAsync(
+            await TryPostCommitActionAsync(
+                "Publish emergency request status",
                 request.EmergencyRequestId,
-                RequestStatus.Submitted,
-                cancellationToken);
+                ct => _realtime.RequestStatusChangedAsync(
+                    request.EmergencyRequestId,
+                    RequestStatus.Submitted,
+                    ct));
 
             return await GetByIdAsync(
                 request.EmergencyRequestId,
@@ -264,35 +275,50 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
 
             await _db.SaveChangesAsync(cancellationToken);
 
-            await _notificationService.NotifyEmergencyRequestStatusChangedAsync(
+            await TryPostCommitActionAsync(
+                "Notify emergency request status changed",
                 requestId,
-                cancellationToken);
+                ct => _notificationService
+                    .NotifyEmergencyRequestStatusChangedAsync(
+                        requestId,
+                        ct));
 
-            await _realtime.RequestStatusChangedAsync(
+            await TryPostCommitActionAsync(
+                "Publish emergency request status",
                 requestId,
-                newStatus,
-                cancellationToken);
+                ct => _realtime.RequestStatusChangedAsync(
+                    requestId,
+                    newStatus,
+                    ct));
 
             foreach (var assignment in cancelledHospitalAssignments)
             {
-                await _realtime.HospitalAssignmentChangedAsync(
-                    assignment.HospitalId,
+                await TryPostCommitActionAsync(
+                    "Publish hospital assignment cancellation",
                     requestId,
-                    assignment.EmergencyHospitalAssignmentId,
-                    AssignmentStatus.Cancelled,
-                    cancellationToken);
+                    ct => _realtime.HospitalAssignmentChangedAsync(
+                        assignment.HospitalId,
+                        requestId,
+                        assignment.EmergencyHospitalAssignmentId,
+                        AssignmentStatus.Cancelled,
+                        ct));
             }
 
             if (releasedAmbulance != null)
             {
-                await _realtime.AmbulanceChangedAsync(
-                    releasedAmbulance.AmbulanceId,
-                    releasedAmbulance.HospitalId,
-                    releasedAmbulance.AmbulanceStatus,
-                    releasedAmbulance.LastKnownLatitude,
-                    releasedAmbulance.LastKnownLongitude,
-                    null,
-                    cancellationToken);
+                var ambulance = releasedAmbulance;
+
+                await TryPostCommitActionAsync(
+                    "Publish ambulance availability",
+                    requestId,
+                    ct => _realtime.AmbulanceChangedAsync(
+                        ambulance.AmbulanceId,
+                        ambulance.HospitalId,
+                        ambulance.AmbulanceStatus,
+                        ambulance.LastKnownLatitude,
+                        ambulance.LastKnownLongitude,
+                        null,
+                        ct));
             }
 
             return true;
@@ -398,23 +424,52 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
 
             await _db.SaveChangesAsync(cancellationToken);
 
-            await _notificationService.NotifyEmergencyRequestStatusChangedAsync(
+            await TryPostCommitActionAsync(
+                "Notify emergency request cancelled",
                 requestId,
-                cancellationToken);
+                ct => _notificationService
+                    .NotifyEmergencyRequestStatusChangedAsync(
+                        requestId,
+                        ct));
 
-            await _realtime.RequestStatusChangedAsync(
+            await TryPostCommitActionAsync(
+                "Publish emergency request cancellation",
                 requestId,
-                RequestStatus.Cancelled,
-                cancellationToken);
+                ct => _realtime.RequestStatusChangedAsync(
+                    requestId,
+                    RequestStatus.Cancelled,
+                    ct));
 
             foreach (var assignment in openAssignments)
             {
-                await _realtime.HospitalAssignmentChangedAsync(
-                    assignment.HospitalId,
+                await TryPostCommitActionAsync(
+                    "Publish hospital assignment cancellation",
                     requestId,
-                    assignment.EmergencyHospitalAssignmentId,
-                    AssignmentStatus.Cancelled,
-                    cancellationToken);
+                    ct => _realtime.HospitalAssignmentChangedAsync(
+                        assignment.HospitalId,
+                        requestId,
+                        assignment.EmergencyHospitalAssignmentId,
+                        AssignmentStatus.Cancelled,
+                        ct));
+            }
+        }
+
+        private async Task TryPostCommitActionAsync(
+            string actionName,
+            long requestId,
+            Func<CancellationToken, Task> action)
+        {
+            try
+            {
+                await action(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Post-commit action {ActionName} failed for emergency request {RequestId}.",
+                    actionName,
+                    requestId);
             }
         }
 
