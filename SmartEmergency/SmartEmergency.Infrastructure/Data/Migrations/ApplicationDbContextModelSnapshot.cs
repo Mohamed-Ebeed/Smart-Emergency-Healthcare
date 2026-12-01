@@ -817,6 +817,11 @@ namespace SmartEmergency.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("EmergencyHospitalAssignmentId"));
 
+                    b.Property<long>("ActiveEmergencyRequestId")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasComputedColumnSql("CASE WHEN [AssignmentStatus] IN (N'Pending', N'Accepted') THEN [EmergencyRequestId] ELSE -[EmergencyHospitalAssignmentId] END", true);
+
                     b.Property<DateTime>("AssignedAt")
                         .HasColumnType("datetime2");
 
@@ -842,6 +847,9 @@ namespace SmartEmergency.Infrastructure.Data.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("EmergencyHospitalAssignmentId");
+
+                    b.HasIndex("ActiveEmergencyRequestId")
+                        .IsUnique();
 
                     b.HasIndex("AssignedByOperatorId");
 

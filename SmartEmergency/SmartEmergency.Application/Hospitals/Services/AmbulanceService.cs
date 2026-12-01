@@ -274,6 +274,26 @@ public class AmbulanceService : IAmbulanceService
         return true;
     }
 
+    public Task<bool> IsAssignedToActiveParamedicAsync(
+    int ambulanceId,
+    string paramedicUserId,
+    CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(paramedicUserId))
+            return Task.FromResult(false);
+
+        return _db.AmbulanceAssignments.AnyAsync(
+            a => a.AmbulanceId == ambulanceId &&
+                 a.Paramedic.UserId == paramedicUserId &&
+                 a.Paramedic.IsActive &&
+                 a.CompletedAt == null &&
+                 a.AssignmentStatus == AssignmentStatus.Accepted,
+            ct);
+    }
+
+
+ 
+
     private Task<bool> HasActiveAssignmentAsync(
         int ambulanceId,
         CancellationToken ct)

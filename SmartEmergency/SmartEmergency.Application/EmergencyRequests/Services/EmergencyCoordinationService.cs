@@ -1,11 +1,13 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SmartEmergency.Application.Common.Interfaces;
 using SmartEmergency.Application.Common.Models;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
 using SmartEmergency.Application.EmergencyRequests.Interfaces;
 using SmartEmergency.Application.Notifications.Interfaces;
 using SmartEmergency.Application.Patients.Services;
+using SmartEmergency.Domain.Common;
 using SmartEmergency.Domain.Entities;
 using SmartEmergency.Domain.Enums;
 using SmartEmergency.Domain.Rules;
@@ -17,15 +19,18 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
     private readonly IAppDbContext _db;
     private readonly INotificationService _notifications;
     private readonly IRealtimeNotifier _realtime;
+    private readonly ILogger<EmergencyCoordinationService> _logger;
 
     public EmergencyCoordinationService(
         IAppDbContext db,
         INotificationService notifications,
-        IRealtimeNotifier realtime)
+        IRealtimeNotifier realtime,
+        ILogger<EmergencyCoordinationService> logger)
     {
         _db = db;
         _notifications = notifications;
         _realtime = realtime;
+        _logger = logger;
     }
 
     public async Task<PagedResult<EmergencyRequestDto>> SearchAsync(
@@ -186,25 +191,51 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             operatorUserId,
             $"Sent to {hospital.Name}");
 
-        await _db.SaveChangesAsync(ct);
-
-        if (statusChanged)
+        try
         {
-            await _notifications.NotifyEmergencyRequestStatusChangedAsync(
-                requestId, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+        {
+            var message = ex.GetBaseException().Message;
 
-            await _realtime.RequestStatusChangedAsync(
-                requestId,
-                RequestStatus.SentToHospital,
-                ct);
+            if (message.Contains(
+                "IX_EmergencyHospitalAssignments_ActiveEmergencyRequestId",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "This request is already waiting for or accepted by a hospital.",
+                    ex);
+            }
+
+            throw;
         }
 
-        await _realtime.HospitalAssignmentChangedAsync(
-            hospital.HospitalId,
-            requestId,
-            assignment.EmergencyHospitalAssignmentId,
-            assignment.AssignmentStatus,
-            ct);
+        // Post-commit actions must not fail the operation
+        // because the database changes have already been saved.
+        if (statusChanged)
+        {
+            await TryPostCommitActionAsync(
+                () => _notifications.NotifyEmergencyRequestStatusChangedAsync(
+                    requestId, ct),
+                $"Notify status changed for emergency request {requestId}");
+
+            await TryPostCommitActionAsync(
+                () => _realtime.RequestStatusChangedAsync(
+                    requestId,
+                    RequestStatus.SentToHospital,
+                    ct),
+                $"Publish status change for emergency request {requestId}");
+        }
+
+        await TryPostCommitActionAsync(
+            () => _realtime.HospitalAssignmentChangedAsync(
+                hospital.HospitalId,
+                requestId,
+                assignment.EmergencyHospitalAssignmentId,
+                assignment.AssignmentStatus,
+                ct),
+            $"Publish hospital assignment {assignment.EmergencyHospitalAssignmentId}");
 
         return await GetHospitalAssignmentAsync(
             assignment.EmergencyHospitalAssignmentId, ct);
@@ -265,12 +296,15 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
 
         await _db.SaveChangesAsync(ct);
 
-        await _realtime.HospitalAssignmentChangedAsync(
-            assignment.HospitalId,
-            assignment.EmergencyRequestId,
-            assignment.EmergencyHospitalAssignmentId,
-            assignment.AssignmentStatus,
-            ct);
+        // Protect the committed database operation from SignalR failures.
+        await TryPostCommitActionAsync(
+            () => _realtime.HospitalAssignmentChangedAsync(
+                assignment.HospitalId,
+                assignment.EmergencyRequestId,
+                assignment.EmergencyHospitalAssignmentId,
+                assignment.AssignmentStatus,
+                ct),
+            $"Publish hospital assignment {assignment.EmergencyHospitalAssignmentId}");
 
         return await GetHospitalAssignmentAsync(assignmentId, ct);
     }
@@ -287,7 +321,7 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .AsNoTracking()
             .Where(a => a.EmergencyRequestId == requestId);
 
-        if (userRole == "HospitalStaff")
+        if (userRole == Roles.HospitalStaff)
         {
             var hospitalId =
                 await GetHospitalStaffHospitalIdAsync(userId, ct);
@@ -308,12 +342,13 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
         var request = await _db.EmergencyRequests
             .AsNoTracking()
             .Where(r => r.EmergencyRequestId == requestId)
-                        .Select(r => new { r.Latitude, r.Longitude, r.CurrentStatus })
+            .Select(r => new { r.Latitude, r.Longitude, r.CurrentStatus })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException(
                 "Emergency request not found.");
 
-        // Only for requests still looking for a hospital (not closed / cancelled / already accepted)
+        // Only for requests still looking for a hospital
+        // (not closed / cancelled / already accepted).
         if (request.CurrentStatus != RequestStatus.Confirmed &&
             request.CurrentStatus != RequestStatus.SentToHospital)
         {
@@ -532,27 +567,35 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
 
         await _db.SaveChangesAsync(ct);
 
-        await _notifications.NotifyEmergencyRequestStatusChangedAsync(
-            requestId, ct);
+        // Post-commit actions must not fail the operation
+        // because the database changes have already been saved.
+        await TryPostCommitActionAsync(
+            () => _notifications.NotifyEmergencyRequestStatusChangedAsync(
+                requestId, ct),
+            $"Notify status changed for emergency request {requestId}");
 
-        await _realtime.RequestStatusChangedAsync(
-            requestId,
-            RequestStatus.AmbulanceAssigned,
-            ct);
+        await TryPostCommitActionAsync(
+            () => _realtime.RequestStatusChangedAsync(
+                requestId,
+                RequestStatus.AmbulanceAssigned,
+                ct),
+            $"Publish status change for emergency request {requestId}");
 
-        await _realtime.AmbulanceChangedAsync(
-            ambulance.AmbulanceId,
-            ambulance.HospitalId,
-            ambulance.AmbulanceStatus,
-            ambulance.LastKnownLatitude,
-            ambulance.LastKnownLongitude,
-            requestId,
-            ct);
+        await TryPostCommitActionAsync(
+            () => _realtime.AmbulanceChangedAsync(
+                ambulance.AmbulanceId,
+                ambulance.HospitalId,
+                ambulance.AmbulanceStatus,
+                ambulance.LastKnownLatitude,
+                ambulance.LastKnownLongitude,
+                requestId,
+                ct),
+            $"Publish ambulance {ambulance.AmbulanceId} update");
 
         return await GetAmbulanceAssignmentAsync(
             assignment.AmbulanceAssignmentId,
             operatorUserId,
-            "Operator",
+            Roles.Operator,
             ct);
     }
 
@@ -568,11 +611,11 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .AsNoTracking()
             .Where(a => a.EmergencyRequestId == requestId);
 
-        if (userRole == "Paramedic")
+        if (userRole == Roles.Paramedic)
         {
             query = query.Where(a => a.Paramedic.UserId == userId);
         }
-        else if (userRole == "HospitalStaff")
+        else if (userRole == Roles.HospitalStaff)
         {
             var hospitalId =
                 await GetHospitalStaffHospitalIdAsync(userId, ct);
@@ -612,14 +655,14 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             userRole,
             ct);
 
-        if (userRole == "Paramedic" &&
+        if (userRole == Roles.Paramedic &&
             assignment.ParamedicUserId != userId)
         {
             throw new UnauthorizedAccessException(
                 "You can only view your own ambulance assignments.");
         }
 
-        if (userRole == "HospitalStaff")
+        if (userRole == Roles.HospitalStaff)
         {
             var hospitalId =
                 await GetHospitalStaffHospitalIdAsync(userId, ct);
@@ -676,21 +719,21 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             ?? throw new KeyNotFoundException(
                 "Emergency request not found.");
 
-        if (userRole == "Admin" || userRole == "Operator")
+        if (userRole == Roles.Admin || userRole == Roles.Operator)
             return;
 
         bool allowed;
 
         switch (userRole)
         {
-            case "Patient":
+            case Roles.Patient:
                 allowed = await _db.Patients.AnyAsync(
                     p => p.PatientId == request.PatientId &&
                          p.UserId == userId,
                     ct);
                 break;
 
-            case "HospitalStaff":
+            case Roles.HospitalStaff:
                 var hospitalId =
                     await GetHospitalStaffHospitalIdAsync(userId, ct);
 
@@ -700,7 +743,7 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
                     ct);
                 break;
 
-            case "Paramedic":
+            case Roles.Paramedic:
                 allowed = await _db.AmbulanceAssignments.AnyAsync(
                     a => a.EmergencyRequestId == requestId &&
                          a.Paramedic.UserId == userId &&
@@ -710,7 +753,7 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
                     ct);
                 break;
 
-            case "Doctor":
+            case Roles.Doctor:
                 allowed = await _db.CaseDoctorAssignments.AnyAsync(
                     a => a.EmergencyRequestId == requestId &&
                          a.Doctor.UserId == userId &&
@@ -787,6 +830,23 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
                 RespondedAt = a.RespondedAt,
                 ResponseNotes = a.ResponseNotes
             };
+
+    private async Task TryPostCommitActionAsync(
+        Func<Task> action,
+        string operation)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Post-commit operation failed: {Operation}. Database changes were already saved.",
+                operation);
+        }
+    }
 
     private static double? DistanceKm(
         decimal? lat1,

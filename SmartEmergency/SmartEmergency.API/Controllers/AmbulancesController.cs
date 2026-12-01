@@ -171,21 +171,31 @@ public class AmbulancesController : ControllerBase
 
     [HttpPut("{ambulanceId:int}/location")]
     [Authorize(Roles = Roles.Paramedic + "," + Roles.Admin)]
-    [EndpointSummary("Update ambulance location")]
-    [EndpointDescription("Sent from the paramedic device. Saves the last known location and adds a row to the location history.")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateLocation(
-        int ambulanceId,
-        [FromBody] UpdateAmbulanceLocationDto body,
-        CancellationToken ct)
+     int ambulanceId,
+     [FromBody] UpdateAmbulanceLocationDto body,
+     CancellationToken ct)
     {
         var ambulance = await GetAmbulanceOrThrowAsync(ambulanceId, ct);
 
-        // Paramedic of the same hospital (checked inside), admin any
-        await EnsureCanAccessHospitalAsync(ambulance.HospitalId, ct);
+        // Admin can update any ambulance location.
+        // Paramedic can update only their currently assigned ambulance.
+        if (User.IsInRole(Roles.Paramedic))
+        {
+            var paramedicUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrWhiteSpace(paramedicUserId))
+                return Unauthorized();
+
+            var isAssigned = await _ambulances
+                .IsAssignedToActiveParamedicAsync(
+                    ambulanceId,
+                    paramedicUserId,
+                    ct);
+
+            if (!isAssigned)
+                return Forbid();
+        }
 
         await _ambulances.UpdateLocationAsync(ambulanceId, body, ct);
 

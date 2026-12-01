@@ -165,8 +165,6 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                     break;
 
                 case Roles.Operator:
-                    // Operator confirms / invalidates new requests,
-                    // and can cancel a request that no hospital accepted yet (e.g. all hospitals rejected)
                     var isAllowedOperatorTransition =
                         (request.CurrentStatus == RequestStatus.Submitted &&
                          (newStatus == RequestStatus.Confirmed ||
@@ -192,9 +190,8 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                          newStatus == RequestStatus.PickedUp) ||
                         (request.CurrentStatus == RequestStatus.PickedUp &&
                          newStatus == RequestStatus.GoingToHospital) ||
-                                                (request.CurrentStatus == RequestStatus.GoingToHospital &&
+                        (request.CurrentStatus == RequestStatus.GoingToHospital &&
                          newStatus == RequestStatus.AtHospital) ||
-                        // Paramedic closes the case after handing the patient to the hospital
                         (request.CurrentStatus == RequestStatus.AtHospital &&
                          newStatus == RequestStatus.Completed);
 
@@ -233,7 +230,8 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
             UpdateStatus(request, newStatus, userId, null);
 
             Ambulance? releasedAmbulance = null;
-            var cancelledHospitalAssignments = new List<EmergencyHospitalAssignment>();
+            var cancelledHospitalAssignments =
+                new List<EmergencyHospitalAssignment>();
 
             if (newStatus == RequestStatus.Completed ||
                 newStatus == RequestStatus.Cancelled)
@@ -245,14 +243,16 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                         cancellationToken);
             }
 
-            // Cancelled: a hospital still waiting must not answer anymore
+            // Cancel both Pending and Accepted hospital assignments.
             if (newStatus == RequestStatus.Cancelled)
             {
-                cancelledHospitalAssignments = await _db.EmergencyHospitalAssignments
-                    .Where(a =>
-                        a.EmergencyRequestId == requestId &&
-                        a.AssignmentStatus == AssignmentStatus.Pending)
-                    .ToListAsync(cancellationToken);
+                cancelledHospitalAssignments =
+                    await _db.EmergencyHospitalAssignments
+                        .Where(a =>
+                            a.EmergencyRequestId == requestId &&
+                            (a.AssignmentStatus == AssignmentStatus.Pending ||
+                             a.AssignmentStatus == AssignmentStatus.Accepted))
+                        .ToListAsync(cancellationToken);
 
                 foreach (var assignment in cancelledHospitalAssignments)
                 {
@@ -282,6 +282,7 @@ namespace SmartEmergency.Application.EmergencyRequests.Services
                     AssignmentStatus.Cancelled,
                     cancellationToken);
             }
+
             if (releasedAmbulance != null)
             {
                 await _realtime.AmbulanceChangedAsync(

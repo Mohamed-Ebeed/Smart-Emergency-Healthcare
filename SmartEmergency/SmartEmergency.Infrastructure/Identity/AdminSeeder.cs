@@ -52,8 +52,19 @@ public static class AdminSeeder
                 }
             }
 
-            await userManager.AddToRoleAsync(admin, Roles.Admin);
+            var roleResult = await userManager.AddToRoleAsync(admin, Roles.Admin);
+
+            if (!roleResult.Succeeded)
+            {
+                logger.LogWarning(
+                    "Admin role assignment failed: {Errors}",
+                    string.Join(", ", roleResult.Errors.Select(e => e.Description)));
+
+                return;
+            }
+
             logger.LogInformation("Admin account {Email} is ready.", email);
+
         }
         catch (Exception ex)
         {
