@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
@@ -38,22 +40,23 @@ public class EmergencyRequestController : Controller
             return View(model);
         }
 
-        var result = await _api.TryPostAsync<CreateEmergencyRequestDto, EmergencyRequestDto>(
-            RequestsPath,
-            model.ToCreateDto(),
-            ct);
+        var (success, data, error, _) =
+            await PostAsync<CreateEmergencyRequestDto, EmergencyRequestDto>(
+                RequestsPath,
+                model.ToCreateDto(),
+                ct);
 
-        if (!result.Success || result.Data is null)
+        if (!success || data is null)
         {
             ModelState.AddModelError(
                 string.Empty,
-                result.Error ?? "The emergency request could not be sent. Please try again.");
+                error ?? "The emergency request could not be sent. Please try again.");
             model.EmergencyTypes = EmergencyRequestMapping.BuildEmergencyTypeOptions();
             return View(model);
         }
 
         TempData["Success"] = "Your emergency request was sent. Keep this page for updates.";
-        return RedirectToAction(nameof(Details), new { id = result.Data.EmergencyRequestId });
+        return RedirectToAction(nameof(Details), new { id = data.EmergencyRequestId });
     }
 
     // ================= My requests =================
@@ -61,20 +64,18 @@ public class EmergencyRequestController : Controller
     [HttpGet]
     public async Task<IActionResult> MyRequests(CancellationToken ct)
     {
-        var result = await _api.TryGetAsync<List<EmergencyRequestDto>>(
-            $"{RequestsPath}/mine",
-            ct);
+        var (success, data, error, _) =
+            await GetAsync<List<EmergencyRequestDto>>($"{RequestsPath}/mine", ct);
 
-        if (!result.Success || result.Data is null)
+        if (!success || data is null)
         {
             return View(new EmergencyRequestListViewModel
             {
-                ErrorMessage = result.Error
-                    ?? "Your emergency requests could not be loaded."
+                ErrorMessage = error ?? "Your emergency requests could not be loaded."
             });
         }
 
-        return View(result.Data.ToListViewModel());
+        return View(data.ToListViewModel());
     }
 
     // ================= Details =================
@@ -82,42 +83,39 @@ public class EmergencyRequestController : Controller
     [HttpGet]
     public async Task<IActionResult> Details(long id, CancellationToken ct)
     {
-        var requestResult = await _api.TryGetAsync<EmergencyRequestDto>(
-            $"{RequestsPath}/{id}",
-            ct);
+        var (requestSuccess, request, requestError, _) =
+            await GetAsync<EmergencyRequestDto>($"{RequestsPath}/{id}", ct);
 
-        var request = requestResult.Data;
-        if (!requestResult.Success || request is null)
+        if (!requestSuccess || request is null)
         {
-            TempData["Error"] = requestResult.Error
-                ?? "The emergency request was not found.";
+            TempData["Error"] = requestError ?? "The emergency request was not found.";
             return RedirectToAction(nameof(MyRequests));
         }
 
         var warnings = new List<string>();
 
-        var history = await _api.TryGetAsync<List<CaseStatusHistoryDto>>(
-            $"{RequestsPath}/{id}/status-history",
-            ct);
-        if (!history.Success)
+        var (historySuccess, history, _, _) =
+            await GetAsync<List<CaseStatusHistoryDto>>(
+                $"{RequestsPath}/{id}/status-history", ct);
+        if (!historySuccess)
             warnings.Add("Status history is unavailable right now.");
 
-        var hospitals = await _api.TryGetAsync<List<HospitalAssignmentDto>>(
-            $"{RequestsPath}/{id}/hospital-assignments",
-            ct);
-        if (!hospitals.Success)
+        var (hospitalsSuccess, hospitals, _, _) =
+            await GetAsync<List<HospitalAssignmentDto>>(
+                $"{RequestsPath}/{id}/hospital-assignments", ct);
+        if (!hospitalsSuccess)
             warnings.Add("Hospital assignment information is unavailable right now.");
 
-        var ambulances = await _api.TryGetAsync<List<AmbulanceAssignmentDto>>(
-            $"{RequestsPath}/{id}/ambulance-assignments",
-            ct);
-        if (!ambulances.Success)
+        var (ambulancesSuccess, ambulances, _, _) =
+            await GetAsync<List<AmbulanceAssignmentDto>>(
+                $"{RequestsPath}/{id}/ambulance-assignments", ct);
+        if (!ambulancesSuccess)
             warnings.Add("Ambulance assignment information is unavailable right now.");
 
         var model = request.ToDetailsViewModel(
-            history.Data,
-            hospitals.Data,
-            ambulances.Data,
+            history,
+            hospitals,
+            ambulances,
             warnings.Count == 0 ? null : string.Join(" ", warnings));
 
         return View(model);
@@ -128,17 +126,106 @@ public class EmergencyRequestController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Cancel(long id, CancellationToken ct)
     {
-        var result = await _api.TryPostNoContentAsync(
+        var (success, error, _) = await PostNoContentAsync(
             $"{RequestsPath}/{id}/cancel",
             new { },
             ct);
 
-        if (result.Success)
+        if (success)
             TempData["Success"] = "The emergency request was cancelled.";
         else
-            TempData["Error"] = result.Error
-                ?? "The emergency request could not be cancelled.";
+            TempData["Error"] = error ?? "The emergency request could not be cancelled.";
 
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    // ================= API helpers =================
+
+    private async Task<(bool Success, T? Data, string? Error, int? StatusCode)> GetAsync<T>(
+        string endpoint,
+        CancellationToken ct) where T : class
+    {
+        try
+        {
+            return (true, await _api.GetAsync<T>(endpoint, ct), null, null);
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, null, Describe(ex), (int?)ex.StatusCode);
+        }
+        catch (JsonException)
+        {
+            return (false, null, "The server returned a response that could not be read.", null);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, null, "The request to the server timed out. Please try again.", null);
+        }
+    }
+
+    private async Task<(bool Success, TResponse? Data, string? Error, int? StatusCode)> PostAsync<TRequest, TResponse>(
+        string endpoint,
+        TRequest body,
+        CancellationToken ct) where TResponse : class
+    {
+        try
+        {
+            return (true, await _api.PostAsync<TRequest, TResponse>(endpoint, body, ct), null, null);
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, null, Describe(ex), (int?)ex.StatusCode);
+        }
+        catch (JsonException)
+        {
+            return (false, null, "The server returned a response that could not be read.", null);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, null, "The request to the server timed out. Please try again.", null);
+        }
+    }
+
+    private async Task<(bool Success, string? Error, int? StatusCode)> PostNoContentAsync<TRequest>(
+        string endpoint,
+        TRequest body,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _api.PostAsync<TRequest, object>(endpoint, body, ct);
+            return (true, null, null);
+        }
+        catch (JsonException)
+        {
+            // ApiClient always reads a JSON body; a 204 response has no body.
+            return (true, null, null);
+        }
+        catch (HttpRequestException ex)
+        {
+            return (false, Describe(ex), (int?)ex.StatusCode);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, "The request to the server timed out. Please try again.", null);
+        }
+    }
+
+    private static string Describe(HttpRequestException exception) =>
+        exception.StatusCode switch
+        {
+            HttpStatusCode.BadRequest =>
+                "The request was rejected. Please check the entered data and try again.",
+            HttpStatusCode.Unauthorized =>
+                "Your session is not authenticated. Please sign in again.",
+            HttpStatusCode.Forbidden =>
+                "You are not allowed to perform this operation.",
+            HttpStatusCode.NotFound =>
+                "The requested item was not found.",
+            HttpStatusCode.Conflict =>
+                "This operation conflicts with the current state. Refresh the page and try again.",
+            HttpStatusCode.InternalServerError =>
+                "A server error occurred. Please try again later.",
+            _ => "The server could not complete the request. Please try again."
+        };
 }
