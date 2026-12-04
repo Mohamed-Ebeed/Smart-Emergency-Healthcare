@@ -1,0 +1,248 @@
+@using SmartEmergency.Web.ViewModels.EmergencyRequest
+@model CreateEmergencyRequestViewModel
+@{
+    ViewData["Title"] = "New emergency request";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0 text-danger">New emergency request</h1>
+    <a asp-action="MyRequests" class="btn btn-outline-secondary btn-sm">My requests</a>
+</div>
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+<form asp-action="Create" method="post" id="emergencyRequestForm">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger mb-2"></div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="mb-3">
+                <label asp-for="EmergencyTypeId" class="form-label"></label>
+                <select asp-for="EmergencyTypeId" asp-items="Model.EmergencyTypes" class="form-select">
+                    <option value="">-- Select the emergency type --</option>
+                </select>
+                <span asp-validation-for="EmergencyTypeId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Description" class="form-label"></label>
+                <textarea asp-for="Description" class="form-control" rows="3" maxlength="1000"
+                          placeholder="Example: chest pain, trouble breathing, accident..."></textarea>
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+
+            <div class="mb-0">
+                <label asp-for="AddressText" class="form-label"></label>
+                <input asp-for="AddressText" class="form-control" maxlength="500"
+                       placeholder="Street, building, landmark..." />
+                <div class="form-text">
+                    Write the address if you cannot share your GPS location.
+                </div>
+                <span asp-validation-for="AddressText" class="text-danger"></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Your location</span>
+            <span class="badge bg-secondary" id="locationState">Not detected</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-2">
+                The ambulance needs your exact location. Allow the browser to use your GPS,
+                then check the point on the map before sending the request.
+            </p>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-outline-danger" id="detectLocationButton">
+                    Use my current location
+                </button>
+                <button type="button" class="btn btn-outline-secondary" id="clearLocationButton">
+                    Clear location
+                </button>
+            </div>
+
+            <div id="locationMessage" class="alert d-none" role="status"></div>
+
+            <input asp-for="Latitude" type="hidden" />
+            <input asp-for="Longitude" type="hidden" />
+
+            <div id="locationSummary" class="d-none">
+                <dl class="row mb-2">
+                    <dt class="col-sm-3">Latitude</dt>
+                    <dd class="col-sm-9" id="latitudeText"></dd>
+                    <dt class="col-sm-3">Longitude</dt>
+                    <dd class="col-sm-9" id="longitudeText"></dd>
+                </dl>
+                <a id="mapLink" class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener">
+                    Open the location on a map
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-danger">Send emergency request</button>
+        <a asp-action="MyRequests" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var form = document.getElementById('emergencyRequestForm');
+            var detectButton = document.getElementById('detectLocationButton');
+            var clearButton = document.getElementById('clearLocationButton');
+            var state = document.getElementById('locationState');
+            var messageBox = document.getElementById('locationMessage');
+            var summary = document.getElementById('locationSummary');
+            var latitudeInput = document.getElementById('Latitude');
+            var longitudeInput = document.getElementById('Longitude');
+            var latitudeText = document.getElementById('latitudeText');
+            var longitudeText = document.getElementById('longitudeText');
+            var mapLink = document.getElementById('mapLink');
+            var addressInput = document.getElementById('AddressText');
+
+            function setState(text, cssClass) {
+                state.textContent = text;
+                state.className = 'badge ' + cssClass;
+            }
+
+            function setMessage(text, kind) {
+                messageBox.textContent = text;
+                messageBox.className = 'alert ' + (
+                    kind === 'error' ? 'alert-danger' :
+                    kind === 'success' ? 'alert-success' : 'alert-info');
+                messageBox.classList.remove('d-none');
+            }
+
+            function hideMessage() {
+                messageBox.classList.add('d-none');
+            }
+
+            function showLocation(latitude, longitude) {
+                var lat = latitude.toFixed(6);
+                var lng = longitude.toFixed(6);
+
+                latitudeInput.value = lat;
+                longitudeInput.value = lng;
+                latitudeText.textContent = lat;
+                longitudeText.textContent = lng;
+
+                mapLink.href = 'https://www.openstreetmap.org/?mlat=' + lat +
+                    '&mlon=' + lng + '#map=16/' + lat + '/' + lng;
+
+                summary.classList.remove('d-none');
+                setState('Detected - review it', 'bg-success');
+            }
+
+            function clearLocation() {
+                latitudeInput.value = '';
+                longitudeInput.value = '';
+                summary.classList.add('d-none');
+                setState('Not detected', 'bg-secondary');
+                hideMessage();
+            }
+
+            function restoreExistingLocation() {
+                var lat = parseFloat(latitudeInput.value);
+                var lng = parseFloat(longitudeInput.value);
+                if (isFinite(lat) && isFinite(lng)) {
+                    showLocation(lat, lng);
+                }
+            }
+
+            function detectLocation() {
+                hideMessage();
+
+                if (!window.isSecureContext) {
+                    setMessage('Location is only available over HTTPS or on localhost.', 'error');
+                    return;
+                }
+
+                if (!navigator.geolocation) {
+                    setMessage('This browser does not support location.', 'error');
+                    return;
+                }
+
+                setState('Detecting...', 'bg-info');
+                detectButton.disabled = true;
+
+                navigator.geolocation.getCurrentPosition(
+                    function (position) {
+                        detectButton.disabled = false;
+
+                        var latitude = position.coords.latitude;
+                        var longitude = position.coords.longitude;
+
+                        if (!isFinite(latitude) || !isFinite(longitude) ||
+                            latitude < -90 || latitude > 90 ||
+                            longitude < -180 || longitude > 180) {
+                            setState('Invalid location', 'bg-danger');
+                            setMessage('The browser returned an invalid location. ' +
+                                'Try again or write your address.', 'error');
+                            return;
+                        }
+
+                        showLocation(latitude, longitude);
+                        setMessage('Location detected. Please review it before ' +
+                            'sending the request.', 'success');
+                    },
+                    function (failure) {
+                        detectButton.disabled = false;
+                        setState('Not detected', 'bg-danger');
+
+                        var text = 'Could not get your location.';
+                        if (failure.code === failure.PERMISSION_DENIED) {
+                            text = 'Location permission was denied. Allow it from the ' +
+                                'browser settings, or write your address.';
+                        } else if (failure.code === failure.POSITION_UNAVAILABLE) {
+                            text = 'Your location is not available right now. ' +
+                                'Write your address instead.';
+                        } else if (failure.code === failure.TIMEOUT) {
+                            text = 'Getting your location timed out. ' +
+                                'Try again or write your address.';
+                        }
+
+                        setMessage(text, 'error');
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    });
+            }
+
+            detectButton.addEventListener('click', detectLocation);
+            clearButton.addEventListener('click', clearLocation);
+
+            form.addEventListener('submit', function (event) {
+                var lat = latitudeInput.value.trim();
+                var lng = longitudeInput.value.trim();
+                var address = addressInput.value.trim();
+
+                if ((lat && !lng) || (!lat && lng)) {
+                    event.preventDefault();
+                    setState('Invalid location', 'bg-danger');
+                    setMessage('The detected location is incomplete. Detect it again.', 'error');
+                    return;
+                }
+
+                if (!lat && !lng && !address) {
+                    event.preventDefault();
+                    setState('Location required', 'bg-danger');
+                    setMessage('Share your location or write your address before ' +
+                        'sending the request.', 'error');
+                }
+            });
+
+            restoreExistingLocation();
+        })();
+    </script>
+}

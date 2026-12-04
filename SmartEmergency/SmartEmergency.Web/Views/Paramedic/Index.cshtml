@@ -1,0 +1,76 @@
+@using SmartEmergency.Web.ViewModels.Paramedic
+@model ParamedicDashboardViewModel
+@{
+    ViewData["Title"] = "Paramedic dashboard";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Paramedic dashboard</h1>
+    <span class="badge bg-dark">Active assignments</span>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.Assignments.Count == 0)
+{
+    <div class="alert alert-info">
+        You have no active emergency assignments right now.
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model.Assignments)
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h2 class="h5 mb-0">@item.EmergencyTypeName</h2>
+                            <span class="badge @item.PriorityBadgeClass">@item.PriorityText</span>
+                        </div>
+
+                        <div class="mb-2">
+                            <span class="badge @item.RequestStatusBadgeClass">@item.RequestStatusText</span>
+                            <span class="badge @item.AssignmentStatusBadgeClass">
+                                Assignment: @item.AssignmentStatusText
+                            </span>
+                        </div>
+
+                        <p class="mb-1"><strong>Request:</strong> #@item.EmergencyRequestId</p>
+                        <p class="mb-1"><strong>Ambulance:</strong> @item.VehicleNumber</p>
+                        <p class="mb-1">
+                            <strong>Address:</strong>
+                            @(string.IsNullOrWhiteSpace(item.AddressText) ? "Not provided" : item.AddressText)
+                        </p>
+                        <p class="mb-0 text-muted small">
+                            Assigned @item.AssignedAt.ToLocalTime().ToString("g")
+                        </p>
+
+                        @if (!string.IsNullOrWhiteSpace(item.LoadWarning))
+                        {
+                            <div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+                                @item.LoadWarning
+                            </div>
+                        }
+                    </div>
+                    <div class="card-footer bg-transparent">
+                        <a asp-action="AssignmentDetails" asp-route-assignmentId="@item.AssignmentId"
+                           class="btn btn-sm btn-primary">Open assignment</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
