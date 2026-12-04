@@ -1,0 +1,84 @@
+@using SmartEmergency.Web.ViewModels.EmergencyRequest
+@model EmergencyRequestListViewModel
+@{
+    ViewData["Title"] = "My emergency requests";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My emergency requests</h1>
+    <a asp-action="Create" class="btn btn-danger">New request</a>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.Requests.Count == 0)
+{
+    <div class="alert alert-info">
+        You have not sent any emergency requests yet.
+        <a asp-action="Create" class="alert-link">Send a request now</a>.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Emergency type</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Address</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Requests)
+                {
+                    <tr>
+                        <td>@item.EmergencyRequestId</td>
+                        <td>@item.EmergencyTypeName</td>
+                        <td>
+                            <span class="badge @item.PriorityBadgeClass">@item.PriorityText</span>
+                        </td>
+                        <td>
+                            <span class="badge @item.StatusBadgeClass">@item.StatusText</span>
+                        </td>
+                        <td>@item.CreatedAt.ToLocalTime().ToString("g")</td>
+                        <td>
+                            @(string.IsNullOrWhiteSpace(item.AddressText) ? "-" : item.AddressText)
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@item.EmergencyRequestId"
+                               class="btn btn-sm btn-outline-primary">Details</a>
+
+                            @if (item.CanCancel)
+                            {
+                                <form asp-action="Cancel" asp-route-id="@item.EmergencyRequestId"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('Cancel this emergency request?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        Cancel
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

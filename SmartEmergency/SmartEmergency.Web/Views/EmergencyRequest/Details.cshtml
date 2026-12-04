@@ -1,0 +1,261 @@
+@using SmartEmergency.Web.ViewModels.EmergencyRequest
+@model EmergencyRequestDetailsViewModel
+@{
+    ViewData["Title"] = "Emergency request #" + Model.EmergencyRequestId;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">Emergency request #@Model.EmergencyRequestId</h1>
+        <p class="text-muted mb-0">@Model.EmergencyTypeName</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Details" asp-route-id="@Model.EmergencyRequestId"
+           class="btn btn-outline-secondary btn-sm">Refresh</a>
+        <a asp-action="MyRequests" class="btn btn-outline-secondary btn-sm">My requests</a>
+    </div>
+</div>
+
+@if (TempData["Success"] is string success)
+{
+    <div class="alert alert-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+@if (!string.IsNullOrWhiteSpace(Model.LoadWarning))
+{
+    <div class="alert alert-warning">@Model.LoadWarning</div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Request information</span>
+                <span class="badge @Model.StatusBadgeClass">@Model.StatusText</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Priority</dt>
+                    <dd class="col-sm-9">
+                        <span class="badge @Model.PriorityBadgeClass">@Model.PriorityText</span>
+                    </dd>
+
+                    <dt class="col-sm-3">Description</dt>
+                    <dd class="col-sm-9">
+                        @(string.IsNullOrWhiteSpace(Model.Description) ? "-" : Model.Description)
+                    </dd>
+
+                    <dt class="col-sm-3">Address</dt>
+                    <dd class="col-sm-9">
+                        @(string.IsNullOrWhiteSpace(Model.AddressText) ? "-" : Model.AddressText)
+                    </dd>
+
+                    <dt class="col-sm-3">Location</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.HasLocation)
+                        {
+                            <span>@Model.Latitude, @Model.Longitude</span>
+                            <a class="ms-2" href="@Model.MapUrl" target="_blank" rel="noopener">
+                                Open map
+                            </a>
+                        }
+                        else
+                        {
+                            <span>No GPS coordinates were provided.</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">Created</dt>
+                    <dd class="col-sm-9">@Model.CreatedAt.ToLocalTime().ToString("g")</dd>
+
+                    @if (Model.PickedUpAt is not null)
+                    {
+                        <dt class="col-sm-3">Picked up</dt>
+                        <dd class="col-sm-9">@Model.PickedUpAt.Value.ToLocalTime().ToString("g")</dd>
+                    }
+
+                    @if (Model.ArrivedAtHospitalAt is not null)
+                    {
+                        <dt class="col-sm-3">At hospital</dt>
+                        <dd class="col-sm-9">@Model.ArrivedAtHospitalAt.Value.ToLocalTime().ToString("g")</dd>
+                    }
+
+                    @if (Model.ClosedAt is not null)
+                    {
+                        <dt class="col-sm-3">Closed</dt>
+                        <dd class="col-sm-9">@Model.ClosedAt.Value.ToLocalTime().ToString("g")</dd>
+                    }
+                </dl>
+            </div>
+            @if (Model.CanCancel)
+            {
+                <div class="card-footer bg-transparent text-end">
+                    <form asp-action="Cancel" asp-route-id="@Model.EmergencyRequestId"
+                          method="post" class="d-inline"
+                          onsubmit="return confirm('Cancel this emergency request?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                            Cancel request
+                        </button>
+                    </form>
+                </div>
+            }
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Status history</div>
+            <div class="card-body p-0">
+                @if (Model.StatusHistory.Count == 0)
+                {
+                    <p class="text-muted m-3 mb-0">No status history is available.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Changed at</th>
+                                    <th scope="col">Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var history in Model.StatusHistory)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="badge @history.StatusBadgeClass">
+                                                @history.StatusText
+                                            </span>
+                                        </td>
+                                        <td>@history.ChangedAt.ToLocalTime().ToString("g")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(history.Notes) ? "-" : history.Notes)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Hospital assignment</div>
+            <div class="card-body p-0">
+                @if (Model.HospitalAssignments.Count == 0)
+                {
+                    <p class="text-muted m-3 mb-0">
+                        The request has not been sent to a hospital yet.
+                    </p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Hospital</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Assigned</th>
+                                    <th scope="col">Responded</th>
+                                    <th scope="col">Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var hospital in Model.HospitalAssignments)
+                                {
+                                    <tr>
+                                        <td>@hospital.HospitalName</td>
+                                        <td>
+                                            <span class="badge @hospital.StatusBadgeClass">
+                                                @hospital.StatusText
+                                            </span>
+                                        </td>
+                                        <td>@hospital.AssignedAt.ToLocalTime().ToString("g")</td>
+                                        <td>
+                                            @(hospital.RespondedAt is null
+                                                ? "-"
+                                                : hospital.RespondedAt.Value.ToLocalTime().ToString("g"))
+                                        </td>
+                                        <td>
+                                            @(string.IsNullOrWhiteSpace(hospital.ResponseNotes)
+                                                ? "-"
+                                                : hospital.ResponseNotes)
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header">Ambulance assignment</div>
+            <div class="card-body p-0">
+                @if (Model.AmbulanceAssignments.Count == 0)
+                {
+                    <p class="text-muted m-3 mb-0">No ambulance has been assigned yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Vehicle</th>
+                                    <th scope="col">Paramedic</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Assigned</th>
+                                    <th scope="col">Completed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ambulance in Model.AmbulanceAssignments)
+                                {
+                                    <tr>
+                                        <td>@ambulance.VehicleNumber</td>
+                                        <td>@ambulance.ParamedicName</td>
+                                        <td>
+                                            <span class="badge @ambulance.StatusBadgeClass">
+                                                @ambulance.StatusText
+                                            </span>
+                                        </td>
+                                        <td>@ambulance.AssignedAt.ToLocalTime().ToString("g")</td>
+                                        <td>
+                                            @(ambulance.CompletedAt is null
+                                                ? "-"
+                                                : ambulance.CompletedAt.Value.ToLocalTime().ToString("g"))
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">What happens next?</div>
+            <div class="card-body small text-muted">
+                <p class="mb-2">
+                    The operator reviews the request and sends it to a suitable hospital.
+                </p>
+                <p class="mb-2">
+                    When a hospital accepts, an ambulance and a paramedic are assigned.
+                </p>
+                <p class="mb-0">
+                    You can cancel the request only before an ambulance is assigned.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
