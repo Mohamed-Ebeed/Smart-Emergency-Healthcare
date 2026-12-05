@@ -1,0 +1,43 @@
+@using SmartEmergency.Web.ViewModels.Patient
+@model PatientMedicalInformationViewModel
+@{
+    ViewData["Title"] = "My Health Overview";
+}
+
+<h1 class="h3 mb-3">My Health Overview</h1>
+<partial name="_Alerts" />
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+}
+
+@if (Model.LoadError is null)
+{
+<div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.ChronicDiseases.Count</div><div class="text-muted">Chronic diseases</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.Allergies.Count</div><div class="text-muted">Allergies</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.Medications.Count</div><div class="text-muted">Medications</div></div></div></div>
+    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.EmergencyContacts.Count</div><div class="text-muted">Emergency contacts</div></div></div></div>
+</div>
+
+@if (Model.MedicalProfile is null)
+{
+    <div class="alert alert-info">No medical profile has been created for you yet. A doctor or an admin will add it.</div>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <h2 class="h5">Blood type: <span class="badge bg-danger">@(Model.MedicalProfile.BloodType ?? "Unknown")</span></h2>
+            <p class="mb-0 text-muted small">Last updated @Model.MedicalProfile.LastUpdatedAt.ToString("yyyy-MM-dd HH:mm")</p>
+        </div>
+    </div>
+}
+
+<a class="btn btn-primary" asp-action="Profile">My profile</a>
+<a class="btn btn-outline-primary" asp-action="MedicalInformation">Medical information</a>
+</div>
+}

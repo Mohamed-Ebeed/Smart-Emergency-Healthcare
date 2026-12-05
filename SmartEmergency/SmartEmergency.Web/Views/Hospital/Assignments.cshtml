@@ -1,0 +1,50 @@
+@using SmartEmergency.Web.ViewModels.Hospital
+@model HospitalAssignmentsPageViewModel
+@{
+    ViewData["Title"] = "Emergency Assignments";
+}
+
+<h1 class="h3 mb-3">Emergency Assignments</h1>
+<partial name="_Alerts" />
+
+<form asp-action="Assignments" method="get" class="d-flex gap-2 mb-3" style="max-width:480px">
+    <input type="number" min="1" class="form-control" name="requestId" value="@Model.RequestId" placeholder="Emergency request number" required />
+    <button type="submit" class="btn btn-primary">Find</button>
+</form>
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+}
+else if (!Model.Searched)
+{
+    <div class="alert alert-info">Enter an emergency request number to see the hospital assignments sent for it.</div>
+}
+else if (Model.Items.Count == 0)
+{
+    <div class="alert alert-secondary">No hospital assignments were found for request #@Model.RequestId.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Request</th><th>Hospital</th><th>Status</th><th>Sent at</th><th>Responded at</th><th>Reason / notes</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr>
+                    <td>#@a.RequestId</td>
+                    <td>@a.HospitalName</td>
+                    <td><span class="badge @a.BadgeClass">@a.StatusText</span></td>
+                    <td>@a.AssignedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                    <td>@(a.RespondedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                    <td>@(a.ResponseNotes ?? "-")</td>
+                    <td><a class="btn btn-sm btn-outline-primary" asp-action="AssignmentDetails" asp-route-requestId="@a.RequestId">Details</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+<a class="btn btn-outline-secondary" asp-action="Index">Back to dashboard</a>

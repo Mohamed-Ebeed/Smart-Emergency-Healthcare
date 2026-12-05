@@ -1,0 +1,57 @@
+@using SmartEmergency.Web.ViewModels.Hospital
+@model AssignAmbulanceViewModel
+@{
+    ViewData["Title"] = "Assign Ambulance";
+}
+
+<h1 class="h3 mb-3">Assign Ambulance &amp; Paramedic</h1>
+<p class="text-muted">Request #@Model.RequestId &middot; @Model.HospitalName</p>
+<partial name="_Alerts" />
+
+<div class="row">
+    <div class="col-md-7">
+        <form asp-action="AssignAmbulance" method="post" id="assignForm">
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+            <input type="hidden" name="RequestId" value="@Model.RequestId" />
+            <input type="hidden" name="HospitalId" value="@Model.HospitalId" />
+            <input type="hidden" name="HospitalName" value="@Model.HospitalName" />
+
+            @if (Model.AvailableAmbulances.Count == 0)
+            {
+                <div class="alert alert-warning">There are no available ambulances in this hospital right now.</div>
+            }
+
+            <div class="mb-3">
+                <label class="form-label" for="AmbulanceId">Available ambulance</label>
+                <select class="form-select" id="AmbulanceId" name="AmbulanceId" required>
+                    <option value="">Choose an ambulance...</option>
+                    @foreach (var a in Model.AvailableAmbulances)
+                    {
+                        <option value="@a.AmbulanceId" selected="@(Model.AmbulanceId == a.AmbulanceId)">@a.VehicleNumber</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="ParamedicId">Paramedic id</label>
+                <input type="number" min="1" class="form-control" id="ParamedicId" name="ParamedicId"
+                       value="@(Model.ParamedicId > 0 ? Model.ParamedicId.ToString() : "")" required />
+                <div class="form-text">
+                    The API does not provide a list of the hospital's paramedics yet, so enter the paramedic's id.
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" data-loading-text="Assigning..." disabled="@(Model.AvailableAmbulances.Count == 0)">Assign</button>
+            <a class="btn btn-outline-secondary" asp-action="AssignmentDetails" asp-route-requestId="@Model.RequestId">Cancel</a>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('assignForm').addEventListener('submit', function () {
+            var b = this.querySelector('button[type=submit]');
+            setTimeout(function () { b.disabled = true; b.textContent = b.getAttribute('data-loading-text'); }, 0);
+        });
+    </script>
+}

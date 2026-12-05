@@ -1,0 +1,94 @@
+@using SmartEmergency.Web.ViewModels.Hospital
+@model HospitalDashboardViewModel
+@{
+    ViewData["Title"] = "Hospital Dashboard";
+}
+
+<h1 class="h3 mb-3">Hospital Dashboard</h1>
+<partial name="_Alerts" />
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+}
+
+@if (Model.LoadError is null)
+{
+<div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><strong>Open an emergency request</strong></div>
+                <div class="card-body">
+                    <form asp-action="Assignments" method="get" class="d-flex gap-2">
+                        <input type="number" min="1" class="form-control" name="requestId" placeholder="Emergency request number" required />
+                        <button type="submit" class="btn btn-primary">Find</button>
+                    </form>
+                    @if (!Model.IncomingListAvailable)
+                    {
+                        <div class="alert alert-warning mt-3 mb-0 small">
+                            The list of assignments received by the hospital is not available from the API yet
+                            (the API only returns assignments per request). Enter the request number above until it is added.
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header"><strong>Workflow</strong></div>
+                <div class="card-body small">
+                    Patient request &rarr; Operator sends to hospital &rarr; <strong>Hospital accepts / rejects</strong>
+                    &rarr; Hospital assigns ambulance + paramedic &rarr; Paramedic handles the emergency.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><strong>Ambulance fleet</strong></div>
+        <div class="card-body">
+            <form asp-action="Index" method="get" class="d-flex gap-2 mb-3">
+                <select class="form-select" name="hospitalId">
+                    <option value="">Choose a hospital...</option>
+                    @foreach (var h in Model.Hospitals)
+                    {
+                        <option value="@h.HospitalId" selected="@(Model.SelectedHospitalId == h.HospitalId)">@h.Name</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-outline-primary">Show</button>
+            </form>
+
+            @if (Model.AmbulancesError is not null)
+            {
+                <div class="alert alert-danger mb-0">@Model.AmbulancesError</div>
+            }
+            else if (Model.SelectedHospitalId is null)
+            {
+                <p class="text-muted mb-0">Choose a hospital to see its ambulances.</p>
+            }
+            else if (Model.Ambulances.Count == 0)
+            {
+                <p class="text-muted mb-0">This hospital has no ambulances.</p>
+            }
+            else
+            {
+                <p>
+                    <span class="badge bg-success">Available @Model.AvailableCount</span>
+                    <span class="badge bg-warning text-dark">Busy @Model.BusyCount</span>
+                    <span class="badge bg-secondary">Offline @Model.OfflineCount</span>
+                </p>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Vehicle</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var a in Model.Ambulances)
+                    {
+                        <tr><td>@a.VehicleNumber</td><td><span class="badge @a.BadgeClass">@a.StatusText</span></td></tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+}
