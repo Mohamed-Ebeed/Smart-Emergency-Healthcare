@@ -1,0 +1,304 @@
+@using SmartEmergency.Web.ViewModels.Patient
+@model PatientMedicalInformationViewModel
+@{
+    ViewData["Title"] = "Medical Information";
+}
+
+<h1 class="h3 mb-3">Medical Information</h1>
+<partial name="_Alerts" />
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+}
+
+@if (Model.LoadError is null)
+{
+<div>
+
+    @* ================= General medical profile (READ ONLY for the patient) ================= *@
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between">
+            <strong>Medical profile</strong>
+            <span class="badge bg-secondary">Read-only - managed by your doctor</span>
+        </div>
+        <div class="card-body">
+            @if (Model.MedicalProfile is null)
+            {
+                <p class="text-muted mb-0">No medical profile has been created for you yet.</p>
+            }
+            else
+            {
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Blood type</dt><dd class="col-sm-9">@(Model.MedicalProfile.BloodType ?? "-")</dd>
+                    <dt class="col-sm-3">Primary conditions</dt><dd class="col-sm-9">@(Model.MedicalProfile.PrimaryConditions ?? "-")</dd>
+                    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@(Model.MedicalProfile.CurrentNotes ?? "-")</dd>
+                    <dt class="col-sm-3">Last updated</dt><dd class="col-sm-9">@Model.MedicalProfile.LastUpdatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+                </dl>
+            }
+        </div>
+    </div>
+
+    @* ================= Chronic diseases ================= *@
+    <div class="card mb-4">
+        <div class="card-header"><strong>Chronic diseases</strong> <span class="badge bg-primary">@Model.ChronicDiseases.Count</span></div>
+        <div class="card-body">
+            @if (Model.ChronicDiseases.Count == 0)
+            {
+                <p class="text-muted">You have not added any chronic diseases.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Name</th><th>Diagnosed</th><th>Notes</th><th style="width:260px"></th></tr></thead>
+                    <tbody>
+                    @foreach (var d in Model.ChronicDiseases)
+                    {
+                        <tr>
+                            <td>@d.Name<div class="small text-muted">@d.Description</div></td>
+                            <td>@(d.DiagnosedAt?.ToString("yyyy-MM-dd") ?? "-")</td>
+                            <td>@d.Notes</td>
+                            <td>
+                                <details class="mb-1">
+                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                    <form asp-action="UpdateChronicDisease" method="post" class="mt-2">
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <input type="hidden" name="Name" value="@d.Name" />
+                                        <input type="date" class="form-control form-control-sm mb-1" name="DiagnosedAt" value="@(d.DiagnosedAt?.ToString("yyyy-MM-dd"))" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Notes" maxlength="500" placeholder="Notes" value="@d.Notes" />
+                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                    </form>
+                                </details>
+                                <form asp-action="RemoveChronicDisease" method="post" onsubmit="return confirm('Remove this chronic disease?');">
+                                    <input type="hidden" name="id" value="@d.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                </div>
+            }
+
+            <details>
+                <summary class="btn btn-sm btn-success">Add chronic disease</summary>
+                <form asp-action="AddChronicDisease" method="post" class="row g-2 mt-2">
+                    <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
+                    <div class="col-md-3"><input type="date" class="form-control" name="DiagnosedAt" /></div>
+                    <div class="col-md-5"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
+                    <div class="col-md-9"><input type="text" class="form-control" name="Notes" placeholder="Notes" maxlength="500" /></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    @* ================= Allergies ================= *@
+    <div class="card mb-4">
+        <div class="card-header"><strong>Allergies</strong> <span class="badge bg-primary">@Model.Allergies.Count</span></div>
+        <div class="card-body">
+            @if (Model.Allergies.Count == 0)
+            {
+                <p class="text-muted">You have not added any allergies.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Name</th><th>Severity</th><th>Reaction</th><th style="width:260px"></th></tr></thead>
+                    <tbody>
+                    @foreach (var a in Model.Allergies)
+                    {
+                        <tr>
+                            <td>@a.Name<div class="small text-muted">@a.Description</div></td>
+                            <td>@(a.Severity ?? "-")</td>
+                            <td>@(a.Reaction ?? "-")</td>
+                            <td>
+                                <details class="mb-1">
+                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                    <form asp-action="UpdateAllergy" method="post" class="mt-2">
+                                        <input type="hidden" name="id" value="@a.Id" />
+                                        <input type="hidden" name="Name" value="@a.Name" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Severity" maxlength="50" placeholder="Severity" value="@a.Severity" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Reaction" maxlength="300" placeholder="Reaction" value="@a.Reaction" />
+                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                    </form>
+                                </details>
+                                <form asp-action="RemoveAllergy" method="post" onsubmit="return confirm('Remove this allergy?');">
+                                    <input type="hidden" name="id" value="@a.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                </div>
+            }
+
+            <details>
+                <summary class="btn btn-sm btn-success">Add allergy</summary>
+                <form asp-action="AddAllergy" method="post" class="row g-2 mt-2">
+                    <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
+                    <div class="col-md-3"><input type="text" class="form-control" name="Severity" placeholder="Severity" maxlength="50" /></div>
+                    <div class="col-md-5"><input type="text" class="form-control" name="Reaction" placeholder="Reaction" maxlength="300" /></div>
+                    <div class="col-md-9"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    @* ================= Medications ================= *@
+    <div class="card mb-4">
+        <div class="card-header"><strong>Medications</strong> <span class="badge bg-primary">@Model.Medications.Count</span></div>
+        <div class="card-body">
+            @if (Model.Medications.Count == 0)
+            {
+                <p class="text-muted">You have not added any medications.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Name</th><th>Dosage</th><th>Frequency</th><th>Period</th><th style="width:260px"></th></tr></thead>
+                    <tbody>
+                    @foreach (var m in Model.Medications)
+                    {
+                        <tr>
+                            <td>@m.Name<div class="small text-muted">@m.Description</div></td>
+                            <td>@(m.Dosage ?? "-")</td>
+                            <td>@(m.Frequency ?? "-")</td>
+                            <td>@(m.StartDate?.ToString("yyyy-MM-dd") ?? "-") &rarr; @(m.EndDate?.ToString("yyyy-MM-dd") ?? "ongoing")</td>
+                            <td>
+                                <details class="mb-1">
+                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                    <form asp-action="UpdateMedication" method="post" class="mt-2">
+                                        <input type="hidden" name="id" value="@m.Id" />
+                                        <input type="hidden" name="Name" value="@m.Name" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Dosage" maxlength="100" placeholder="Dosage" value="@m.Dosage" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Frequency" maxlength="100" placeholder="Frequency" value="@m.Frequency" />
+                                        <input type="date" class="form-control form-control-sm mb-1" name="StartDate" value="@(m.StartDate?.ToString("yyyy-MM-dd"))" />
+                                        <input type="date" class="form-control form-control-sm mb-1" name="EndDate" value="@(m.EndDate?.ToString("yyyy-MM-dd"))" />
+                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                    </form>
+                                </details>
+                                <form asp-action="RemoveMedication" method="post" onsubmit="return confirm('Remove this medication?');">
+                                    <input type="hidden" name="id" value="@m.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                </div>
+            }
+
+            <details>
+                <summary class="btn btn-sm btn-success">Add medication</summary>
+                <form asp-action="AddMedication" method="post" class="row g-2 mt-2">
+                    <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
+                    <div class="col-md-4"><input type="text" class="form-control" name="Dosage" placeholder="Dosage" maxlength="100" /></div>
+                    <div class="col-md-4"><input type="text" class="form-control" name="Frequency" placeholder="Frequency" maxlength="100" /></div>
+                    <div class="col-md-3"><input type="date" class="form-control" name="StartDate" /></div>
+                    <div class="col-md-3"><input type="date" class="form-control" name="EndDate" /></div>
+                    <div class="col-md-6"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    @* ================= Emergency contacts ================= *@
+    <div class="card mb-4">
+        <div class="card-header"><strong>Emergency contacts</strong> <span class="badge bg-primary">@Model.EmergencyContacts.Count</span></div>
+        <div class="card-body">
+            @if (Model.EmergencyContacts.Count == 0)
+            {
+                <p class="text-muted">You have not added any emergency contacts.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead><tr><th>Name</th><th>Relationship</th><th>Phone</th><th style="width:280px"></th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.EmergencyContacts)
+                    {
+                        <tr>
+                            <td>@c.FullName @if (c.IsPrimary) { <span class="badge bg-success">Primary</span> }</td>
+                            <td>@(c.Relationship ?? "-")</td>
+                            <td dir="ltr">@c.PhoneNumber</td>
+                            <td>
+                                <details class="mb-1">
+                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                    <form asp-action="UpdateEmergencyContact" method="post" class="mt-2">
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="FullName" required minlength="2" maxlength="150" value="@c.FullName" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="Relationship" maxlength="50" placeholder="Relationship" value="@c.Relationship" />
+                                        <input type="text" class="form-control form-control-sm mb-1" name="PhoneNumber" required pattern="^\+?[0-9]{8,15}$" value="@c.PhoneNumber" />
+                                        <div class="form-check mb-1">
+                                            <input class="form-check-input" type="checkbox" name="IsPrimary" value="true" checked="@c.IsPrimary" />
+                                            <input type="hidden" name="IsPrimary" value="false" />
+                                            <label class="form-check-label">Primary contact</label>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                    </form>
+                                </details>
+                                <div class="d-flex gap-1">
+                                    @if (!c.IsPrimary)
+                                    {
+                                        <form asp-action="SetPrimaryEmergencyContact" method="post">
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Make primary</button>
+                                        </form>
+                                    }
+                                    <form asp-action="RemoveEmergencyContact" method="post" onsubmit="return confirm('Remove this contact?');">
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+                </div>
+            }
+
+            <details>
+                <summary class="btn btn-sm btn-success">Add emergency contact</summary>
+                <form asp-action="AddEmergencyContact" method="post" class="row g-2 mt-2">
+                    <div class="col-md-4"><input type="text" class="form-control" name="FullName" placeholder="Full name *" required minlength="2" maxlength="150" /></div>
+                    <div class="col-md-3"><input type="text" class="form-control" name="Relationship" placeholder="Relationship" maxlength="50" /></div>
+                    <div class="col-md-3"><input type="text" class="form-control" name="PhoneNumber" placeholder="Phone *" required pattern="^\+?[0-9]{8,15}$" title="8-15 digits, optionally starting with +" /></div>
+                    <div class="col-md-2 d-flex align-items-center">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="IsPrimary" value="true" />
+                            <input type="hidden" name="IsPrimary" value="false" />
+                            <label class="form-check-label">Primary</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                </form>
+            </details>
+        </div>
+    </div>
+
+    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+</div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('form').forEach(function (f) {
+            f.addEventListener('submit', function () {
+                var b = f.querySelector('button[type=submit][data-loading-text]');
+                if (b) { setTimeout(function () { b.disabled = true; b.textContent = b.getAttribute('data-loading-text'); }, 0); }
+            });
+        });
+    </script>
+}

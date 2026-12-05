@@ -1,0 +1,144 @@
+@using SmartEmergency.Web.ViewModels.Hospital
+@model HospitalAssignmentDetailsViewModel
+@{
+    ViewData["Title"] = "Assignment Details";
+}
+
+<h1 class="h3 mb-3">Emergency Request #@Model.RequestId</h1>
+<partial name="_Alerts" />
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+    <a class="btn btn-outline-secondary" asp-action="Assignments">Back</a>
+}
+
+@if (Model.LoadError is null)
+{
+<div>
+    @* ============ Request details ============ *@
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between">
+            <strong>Request details</strong>
+            <span class="badge bg-info text-dark">@Model.RequestStatus</span>
+        </div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Emergency type</dt><dd class="col-sm-9">@(Model.EmergencyType ?? "-")</dd>
+                <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">@(Model.Priority ?? "-")</dd>
+                <dt class="col-sm-3">Description</dt><dd class="col-sm-9">@(Model.Description ?? "-")</dd>
+                <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@(Model.AddressText ?? "-")</dd>
+                <dt class="col-sm-3">Location</dt>
+                <dd class="col-sm-9">@(Model.Latitude.HasValue && Model.Longitude.HasValue ? $"{Model.Latitude}, {Model.Longitude}" : "-")</dd>
+                <dt class="col-sm-3">Created</dt><dd class="col-sm-9">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+            </dl>
+        </div>
+    </div>
+
+    @* ============ Hospital assignments + accept / reject ============ *@
+    <div class="card mb-4">
+        <div class="card-header"><strong>Hospital assignments</strong></div>
+        <div class="card-body">
+            @if (Model.Assignments.Count == 0)
+            {
+                <p class="text-muted mb-0">This request has not been sent to any hospital yet.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead><tr><th>Hospital</th><th>Status</th><th>Sent at</th><th>Responded at</th><th>Rejection reason / notes</th></tr></thead>
+                        <tbody>
+                        @foreach (var a in Model.Assignments)
+                        {
+                            <tr>
+                                <td>@a.HospitalName</td>
+                                <td><span class="badge @a.BadgeClass">@a.StatusText</span></td>
+                                <td>@a.AssignedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(a.RespondedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                                <td>@(a.ResponseNotes ?? "-")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (Model.PendingAssignment is { } pending)
+            {
+                <hr />
+                <h2 class="h6">Respond for @pending.HospitalName</h2>
+                <form asp-action="Respond" method="post" id="respondForm">
+                    <input type="hidden" name="AssignmentId" value="@pending.AssignmentId" />
+                    <input type="hidden" name="RequestId" value="@Model.RequestId" />
+                    <div class="mb-2">
+                        <label class="form-label" for="Notes">Notes (required when rejecting)</label>
+                        <textarea class="form-control" id="Notes" name="Notes" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <button type="submit" name="Accept" value="true" class="btn btn-success" data-loading-text="Please wait...">Accept</button>
+                    <button type="submit" name="Accept" value="false" class="btn btn-danger" data-loading-text="Please wait...">Reject</button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @* ============ Ambulance + paramedic ============ *@
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Ambulance &amp; paramedic</strong>
+            @if (Model.CanAssignAmbulance)
+            {
+                <a class="btn btn-sm btn-primary" asp-action="AssignAmbulance" asp-route-requestId="@Model.RequestId">Assign ambulance</a>
+            }
+        </div>
+        <div class="card-body">
+            @if (Model.AmbulanceAssignments.Count == 0)
+            {
+                @if (Model.AcceptedAssignment is null)
+                {
+                    <p class="text-muted mb-0">An ambulance can be assigned only after the hospital accepts this request.</p>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No ambulance has been assigned yet.</p>
+                }
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead><tr><th>Ambulance</th><th>Paramedic</th><th>Status</th><th>Assigned at</th><th>Completed at</th></tr></thead>
+                        <tbody>
+                        @foreach (var x in Model.AmbulanceAssignments)
+                        {
+                            <tr>
+                                <td>@x.VehicleNumber</td>
+                                <td>@x.ParamedicName (#@x.ParamedicId)</td>
+                                <td><span class="badge bg-secondary">@x.StatusText</span></td>
+                                <td>@x.AssignedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(x.CompletedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <a class="btn btn-outline-secondary" asp-action="Assignments" asp-route-requestId="@Model.RequestId">Back</a>
+</div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('form').forEach(function (f) {
+            f.addEventListener('submit', function () {
+                var b = f.querySelectorAll('button[type=submit][data-loading-text]');
+                setTimeout(function () {
+                    b.forEach(function (x) { x.disabled = true; x.textContent = x.getAttribute('data-loading-text'); });
+                }, 0);
+            });
+        });
+    </script>
+}

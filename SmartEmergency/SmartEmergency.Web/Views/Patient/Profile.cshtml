@@ -1,0 +1,72 @@
+@using SmartEmergency.Domain.Enums
+@using SmartEmergency.Web.ViewModels.Patient
+@model PatientProfileViewModel
+@{
+    ViewData["Title"] = "My Profile";
+}
+
+<h1 class="h3 mb-3">My Profile</h1>
+<partial name="_Alerts" />
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger">@Model.LoadError</div>
+}
+
+@if (Model.LoadError is null)
+{
+
+<div class="row">
+    <div class="col-md-7">
+        <form asp-action="Profile" method="post" id="profileForm">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <input type="hidden" name="PatientId" value="@Model.PatientId" />
+
+            <div class="mb-3">
+                <label class="form-label" for="DateOfBirth">Date of birth</label>
+                <input type="date" class="form-control" id="DateOfBirth" name="DateOfBirth"
+                       value="@(Model.DateOfBirth?.ToString("yyyy-MM-dd"))" />
+                <span asp-validation-for="DateOfBirth" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="Gender">Gender</label>
+                <select class="form-select" id="Gender" name="Gender">
+                    <option value="">Not specified</option>
+                    <option value="@nameof(Gender.Male)" selected="@(Model.Gender == Gender.Male)">Male</option>
+                    <option value="@nameof(Gender.Female)" selected="@(Model.Gender == Gender.Female)">Female</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label" for="Address">Address</label>
+                <input type="text" class="form-control" id="Address" name="Address" maxlength="300" value="@Model.Address" />
+                <span asp-validation-for="Address" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary" data-loading-text="Saving...">Save changes</button>
+            <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+        </form>
+    </div>
+    <div class="col-md-5">
+        <div class="card">
+            <div class="card-body">
+                <p class="mb-1"><strong>Patient ID:</strong> @Model.PatientId</p>
+                <p class="mb-0 text-muted small">Member since @Model.CreatedAt.ToString("yyyy-MM-dd")</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('form').forEach(function (f) {
+            f.addEventListener('submit', function () {
+                var b = f.querySelector('button[type=submit][data-loading-text]');
+                if (b) { b.disabled = true; b.textContent = b.getAttribute('data-loading-text'); }
+            });
+        });
+    </script>
+}
