@@ -1,0 +1,150 @@
+using System.Net.Http;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using SmartEmergency.Application.Common.Models;
+using SmartEmergency.Application.EmergencyRequests.DTOs;
+using SmartEmergency.Domain.Common;
+using SmartEmergency.Web.Services.Api;
+
+namespace SmartEmergency.Web.Controllers;
+
+[Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
+public class OperatorController : Controller
+{
+    private readonly ApiClient _apiClient;
+
+    public OperatorController(ApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Requests(
+        int pageNumber = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        pageNumber = Math.Max(1, pageNumber);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        try
+        {
+            var result = await _apiClient.GetAsync<PagedResult<EmergencyRequestDto>>(
+                $"api/emergency-requests?PageNumber={pageNumber}&PageSize={pageSize}",
+                token,
+                ct);
+
+            return View(result ?? new PagedResult<EmergencyRequestDto>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize
+            });
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Could not load emergency requests from the API.";
+            return View(new PagedResult<EmergencyRequestDto>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize
+            });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Details(long id, CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            var request = await _apiClient.GetAsync<EmergencyRequestDto>(
+                $"api/emergency-requests/{id}", token, ct);
+
+            if (request is null)
+                return NotFound();
+
+            return View(request);
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Could not load this emergency request.";
+            return RedirectToAction(nameof(Requests));
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SendToNextHospital(long requestId, CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            await _apiClient.PostNoContentAsync(
+                $"api/emergency-requests/{requestId}/hospital-assignments/next",
+                new { },
+                token,
+                ct);
+
+            TempData["SuccessMessage"] = "The request was sent to the next suitable hospital.";
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "The next hospital could not be assigned. Check the request status and hospital availability.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = requestId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeStatus(
+        long requestId,
+        string newStatus,
+        CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        if (string.IsNullOrWhiteSpace(newStatus))
+        {
+            TempData["ErrorMessage"] = "Select a valid status.";
+            return RedirectToAction(nameof(Details), new { id = requestId });
+        }
+
+        try
+        {
+            await _apiClient.PostNoContentAsync(
+                $"api/emergency-requests/{requestId}/status",
+                new { NewStatus = newStatus },
+                token,
+                ct);
+
+            TempData["SuccessMessage"] = "Emergency request status updated.";
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "The status could not be changed. The API may have rejected this transition.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = requestId });
+    }
+
+    [HttpGet]
+    public IActionResult Tracking()
+    {
+        // The current API exposes ambulances by hospital, not a global operator endpoint.
+        // Avoid showing incomplete tracking data until the API provides an operator-wide feed.
+        return View();
+    }
+}
