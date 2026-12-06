@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.Common.Models;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
 using SmartEmergency.Domain.Common;
+using SmartEmergency.Domain.Enums;
 using SmartEmergency.Web.Services.Api;
 
 namespace SmartEmergency.Web.Controllers;
@@ -116,7 +117,8 @@ public class OperatorController : Controller
         if (string.IsNullOrWhiteSpace(token))
             return RedirectToAction("Login", "Account");
 
-        if (string.IsNullOrWhiteSpace(newStatus))
+        if (!Enum.TryParse<RequestStatus>(newStatus, true, out var parsedStatus) ||
+            !Enum.IsDefined(parsedStatus))
         {
             TempData["ErrorMessage"] = "Select a valid status.";
             return RedirectToAction(nameof(Details), new { id = requestId });
@@ -126,7 +128,7 @@ public class OperatorController : Controller
         {
             await _apiClient.PostNoContentAsync(
                 $"api/emergency-requests/{requestId}/status",
-                new { NewStatus = newStatus },
+                new { NewStatus = parsedStatus },
                 token,
                 ct);
 
