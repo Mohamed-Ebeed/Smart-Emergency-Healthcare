@@ -1,7 +1,9 @@
+
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
 using SmartEmergency.Application.Hospitals.DTOs;
 using SmartEmergency.Application.Patients.DTOs;
@@ -14,24 +16,27 @@ using SmartEmergency.Web.ViewModels.Paramedic;
 
 namespace SmartEmergency.Web.Controllers;
 
-/// <summary>
-/// Paramedic dashboard and assignment pages. The API only returns the
-/// assignments of the signed-in paramedic, and it re-checks the assignment
-/// ownership for every status change and location update.
-/// </summary>
 [Authorize(Roles = Roles.Paramedic)]
 public class ParamedicController : Controller
 {
     private const string RequestsPath = "api/emergency-requests";
     private const string PatientsPath = "api/patients";
+    private const string AccessTokenKey = "AccessToken";
 
     private readonly ApiClient _api;
     private readonly ILogger<ParamedicController> _logger;
 
-    public ParamedicController(ApiClient api, ILogger<ParamedicController> logger)
+    public ParamedicController(
+        ApiClient api,
+        ILogger<ParamedicController> logger)
     {
         _api = api;
         _logger = logger;
+    }
+
+    private string? GetAccessToken()
+    {
+        return HttpContext.Session.GetString(AccessTokenKey);
     }
 
     // ================= Dashboard =================
@@ -41,8 +46,7 @@ public class ParamedicController : Controller
     {
         var (assignmentsSuccess, assignments, assignmentsError, _) =
             await GetAsync<List<AmbulanceAssignmentDto>>(
-                $"{RequestsPath}/ambulance-assignments/mine",
-                ct);
+                $"{RequestsPath}/ambulance-assignments/mine", ct);
 
         if (!assignmentsSuccess || assignments is null)
         {
@@ -59,28 +63,32 @@ public class ParamedicController : Controller
         {
             var (requestSuccess, request, _, _) =
                 await GetAsync<EmergencyRequestDto>(
-                    $"{RequestsPath}/{assignment.EmergencyRequestId}",
-                    ct);
+                    $"{RequestsPath}/{assignment.EmergencyRequestId}", ct);
 
             var item = ParamedicMapping.ToAssignment(assignment, request);
+
             if (!requestSuccess)
                 item.LoadWarning = "Request details could not be loaded.";
 
             items.Add(item);
         }
 
-        return View(new ParamedicDashboardViewModel { Assignments = items });
+        return View(new ParamedicDashboardViewModel
+        {
+            Assignments = items
+        });
     }
 
     // ================= Assignment details =================
 
     [HttpGet]
-    public async Task<IActionResult> AssignmentDetails(long assignmentId, CancellationToken ct)
+    public async Task<IActionResult> AssignmentDetails(
+        long assignmentId,
+        CancellationToken ct)
     {
         var (assignmentSuccess, assignment, assignmentError, _) =
             await GetAsync<AmbulanceAssignmentDto>(
-                $"{RequestsPath}/ambulance-assignments/{assignmentId}",
-                ct);
+                $"{RequestsPath}/ambulance-assignments/{assignmentId}", ct);
 
         if (!assignmentSuccess || assignment is null)
         {
@@ -90,8 +98,7 @@ public class ParamedicController : Controller
 
         var (requestSuccess, request, requestError, _) =
             await GetAsync<EmergencyRequestDto>(
-                $"{RequestsPath}/{assignment.EmergencyRequestId}",
-                ct);
+                $"{RequestsPath}/{assignment.EmergencyRequestId}", ct);
 
         if (!requestSuccess || request is null)
         {
@@ -103,57 +110,62 @@ public class ParamedicController : Controller
 
         var (historySuccess, history, _, _) =
             await GetAsync<List<CaseStatusHistoryDto>>(
-                $"{RequestsPath}/{request.EmergencyRequestId}/status-history",
-                ct);
+                $"{RequestsPath}/{request.EmergencyRequestId}/status-history", ct);
+
         if (!historySuccess)
             warnings.Add("Status history is unavailable right now.");
 
         var (hospitalsSuccess, hospitals, _, _) =
             await GetAsync<List<HospitalAssignmentDto>>(
-                $"{RequestsPath}/{request.EmergencyRequestId}/hospital-assignments",
-                ct);
+                $"{RequestsPath}/{request.EmergencyRequestId}/hospital-assignments", ct);
+
         if (!hospitalsSuccess)
             warnings.Add("Hospital assignment information is unavailable right now.");
 
         var (ambulancesSuccess, ambulances, _, _) =
             await GetAsync<List<AmbulanceAssignmentDto>>(
-                $"{RequestsPath}/{request.EmergencyRequestId}/ambulance-assignments",
-                ct);
+                $"{RequestsPath}/{request.EmergencyRequestId}/ambulance-assignments", ct);
+
         if (!ambulancesSuccess)
             warnings.Add("Ambulance assignment information is unavailable right now.");
 
         var (profileSuccess, profile, _, _) =
             await GetAsync<MedicalProfileDto>(
-                $"{PatientsPath}/{request.PatientId}/medical-profile",
-                ct);
+                $"{PatientsPath}/{request.PatientId}/medical-profile", ct);
 
         var active = ParamedicMapping.IsActive(assignment);
-        var allowedStatuses = ParamedicMapping.AllowedNextStatuses(request.CurrentStatus);
+        var allowedStatuses =
+            ParamedicMapping.AllowedNextStatuses(request.CurrentStatus);
 
         var model = new ParamedicAssignmentDetailsViewModel
         {
             Assignment = ParamedicMapping.ToAssignment(assignment, request),
+
             Request = request.ToDetailsViewModel(
                 history,
                 hospitals,
                 ambulances,
                 warnings.Count == 0 ? null : string.Join(" ", warnings)),
+
             MedicalSummary = ParamedicMapping.ToMedicalSummary(
-                profileSuccess ? profile : null,
-                0,
-                0,
-                0),
+                profileSuccess ? profile : null, 0, 0, 0),
+
             UpdateStatus = new UpdateEmergencyStatusViewModel
             {
                 AssignmentId = assignment.AmbulanceAssignmentId,
                 EmergencyRequestId = request.EmergencyRequestId,
                 CurrentStatus = request.CurrentStatus,
-                AllowedStatuses = ParamedicMapping.BuildStatusOptions(request.CurrentStatus)
+                AllowedStatuses =
+                    ParamedicMapping.BuildStatusOptions(request.CurrentStatus)
             },
+
             CanUpdateStatus = active && allowedStatuses.Count > 0,
+
             CanTrackLocation = active &&
                 !RequestStatusTransitions.IsFinalStatus(request.CurrentStatus),
-            LocationUpdateIntervalSeconds = ParamedicMapping.LocationUpdateIntervalSeconds
+
+            LocationUpdateIntervalSeconds =
+                ParamedicMapping.LocationUpdateIntervalSeconds
         };
 
         return View(model);
@@ -169,6 +181,7 @@ public class ParamedicController : Controller
         if (!ModelState.IsValid)
         {
             TempData["Error"] = "Please choose a valid next status.";
+
             return RedirectToAction(
                 nameof(AssignmentDetails),
                 new { assignmentId = model.AssignmentId });
@@ -176,8 +189,7 @@ public class ParamedicController : Controller
 
         var (assignmentSuccess, assignment, assignmentError, _) =
             await GetAsync<AmbulanceAssignmentDto>(
-                $"{RequestsPath}/ambulance-assignments/{model.AssignmentId}",
-                ct);
+                $"{RequestsPath}/ambulance-assignments/{model.AssignmentId}", ct);
 
         if (!assignmentSuccess || assignment is null)
         {
@@ -188,6 +200,7 @@ public class ParamedicController : Controller
         if (!ParamedicMapping.IsActive(assignment))
         {
             TempData["Error"] = "This assignment is no longer active.";
+
             return RedirectToAction(
                 nameof(AssignmentDetails),
                 new { assignmentId = model.AssignmentId });
@@ -195,23 +208,26 @@ public class ParamedicController : Controller
 
         var (requestSuccess, request, requestError, _) =
             await GetAsync<EmergencyRequestDto>(
-                $"{RequestsPath}/{assignment.EmergencyRequestId}",
-                ct);
+                $"{RequestsPath}/{assignment.EmergencyRequestId}", ct);
 
         if (!requestSuccess || request is null)
         {
             TempData["Error"] = requestError ?? "The emergency request was not found.";
+
             return RedirectToAction(
                 nameof(AssignmentDetails),
                 new { assignmentId = model.AssignmentId });
         }
 
-        // Never trust the posted status: recompute what is allowed right now.
-        var allowed = ParamedicMapping.AllowedNextStatuses(request.CurrentStatus);
-        if (model.NewStatus is null || !allowed.Contains(model.NewStatus.Value))
+        var allowed =
+            ParamedicMapping.AllowedNextStatuses(request.CurrentStatus);
+
+        if (model.NewStatus is null ||
+            !allowed.Contains(model.NewStatus.Value))
         {
             TempData["Error"] =
                 "This status change is not allowed for the current request status.";
+
             return RedirectToAction(
                 nameof(AssignmentDetails),
                 new { assignmentId = model.AssignmentId });
@@ -220,7 +236,10 @@ public class ParamedicController : Controller
         var (changeSuccess, _, changeError, _) =
             await PostAsync<ChangeEmergencyStatusApiRequest, EmergencyRequestDto>(
                 $"{RequestsPath}/{request.EmergencyRequestId}/status",
-                new ChangeEmergencyStatusApiRequest { NewStatus = model.NewStatus.Value },
+                new ChangeEmergencyStatusApiRequest
+                {
+                    NewStatus = model.NewStatus.Value
+                },
                 ct);
 
         if (changeSuccess)
@@ -229,9 +248,6 @@ public class ParamedicController : Controller
             TempData["Error"] = changeError
                 ?? "The emergency request status could not be updated.";
 
-        // Completing the request releases the ambulance and ends the active
-        // assignment; the assignment details page is no longer accessible to
-        // the paramedic, so go back to the dashboard instead.
         if (changeSuccess && model.NewStatus == RequestStatus.Completed)
             return RedirectToAction(nameof(Index));
 
@@ -242,10 +258,6 @@ public class ParamedicController : Controller
 
     // ================= Ambulance location =================
 
-    /// <summary>
-    /// Called periodically by the assignment page. The ambulance id is always
-    /// taken from the assignment on the server; the browser never chooses it.
-    /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateLocation(
         [FromBody] UpdateAmbulanceLocationViewModel model,
@@ -262,8 +274,7 @@ public class ParamedicController : Controller
 
         var (assignmentSuccess, assignment, assignmentError, _) =
             await GetAsync<AmbulanceAssignmentDto>(
-                $"{RequestsPath}/ambulance-assignments/{model.AssignmentId}",
-                ct);
+                $"{RequestsPath}/ambulance-assignments/{model.AssignmentId}", ct);
 
         if (!assignmentSuccess || assignment is null)
         {
@@ -313,12 +324,13 @@ public class ParamedicController : Controller
     // ================= Medical information (read-only) =================
 
     [HttpGet]
-    public async Task<IActionResult> MedicalInformation(long assignmentId, CancellationToken ct)
+    public async Task<IActionResult> MedicalInformation(
+        long assignmentId,
+        CancellationToken ct)
     {
         var (assignmentSuccess, assignment, assignmentError, _) =
             await GetAsync<AmbulanceAssignmentDto>(
-                $"{RequestsPath}/ambulance-assignments/{assignmentId}",
-                ct);
+                $"{RequestsPath}/ambulance-assignments/{assignmentId}", ct);
 
         if (!assignmentSuccess || assignment is null)
         {
@@ -328,8 +340,7 @@ public class ParamedicController : Controller
 
         var (requestSuccess, request, requestError, _) =
             await GetAsync<EmergencyRequestDto>(
-                $"{RequestsPath}/{assignment.EmergencyRequestId}",
-                ct);
+                $"{RequestsPath}/{assignment.EmergencyRequestId}", ct);
 
         if (!requestSuccess || request is null)
         {
@@ -342,7 +353,6 @@ public class ParamedicController : Controller
             AssignmentId = assignment.AmbulanceAssignmentId,
             EmergencyRequestId = request.EmergencyRequestId,
             PatientId = request.PatientId,
-            // The API exposes emergency contacts to Admin only.
             CanViewEmergencyContacts = false
         };
 
@@ -351,8 +361,8 @@ public class ParamedicController : Controller
 
         var (profileSuccess, profile, _, profileStatusCode) =
             await GetAsync<MedicalProfileDto>(
-                $"{basePath}/medical-profile",
-                ct);
+                $"{basePath}/medical-profile", ct);
+
         if (profileSuccess && profile is not null)
         {
             model.HasProfile = true;
@@ -365,28 +375,31 @@ public class ParamedicController : Controller
 
         var (diseasesSuccess, diseases, _, _) =
             await GetAsync<List<PatientChronicDiseaseDto>>(
-                $"{basePath}/chronic-diseases",
-                ct);
+                $"{basePath}/chronic-diseases", ct);
+
         if (diseasesSuccess && diseases is not null)
-            model.ChronicDiseases = diseases.Select(ParamedicMapping.ToCondition).ToList();
+            model.ChronicDiseases =
+                diseases.Select(ParamedicMapping.ToCondition).ToList();
         else
             warnings.Add("Chronic diseases could not be loaded.");
 
         var (allergiesSuccess, allergies, _, _) =
             await GetAsync<List<PatientAllergyDto>>(
-                $"{basePath}/allergies",
-                ct);
+                $"{basePath}/allergies", ct);
+
         if (allergiesSuccess && allergies is not null)
-            model.Allergies = allergies.Select(ParamedicMapping.ToAllergy).ToList();
+            model.Allergies =
+                allergies.Select(ParamedicMapping.ToAllergy).ToList();
         else
             warnings.Add("Allergies could not be loaded.");
 
         var (medicationsSuccess, medications, _, _) =
             await GetAsync<List<PatientMedicationDto>>(
-                $"{basePath}/medications",
-                ct);
+                $"{basePath}/medications", ct);
+
         if (medicationsSuccess && medications is not null)
-            model.Medications = medications.Select(ParamedicMapping.ToMedication).ToList();
+            model.Medications =
+                medications.Select(ParamedicMapping.ToMedication).ToList();
         else
             warnings.Add("Medications could not be loaded.");
 
@@ -398,13 +411,23 @@ public class ParamedicController : Controller
 
     // ================= API helpers =================
 
-    private async Task<(bool Success, T? Data, string? Error, int? StatusCode)> GetAsync<T>(
-        string endpoint,
-        CancellationToken ct) where T : class
+    private async Task<(
+        bool Success,
+        T? Data,
+        string? Error,
+        int? StatusCode)> GetAsync<T>(
+            string endpoint,
+            CancellationToken ct)
+        where T : class
     {
         try
         {
-            return (true, await _api.GetAsync<T>(endpoint, ct), null, null);
+            var data = await _api.GetAsync<T>(
+                endpoint,
+                GetAccessToken(),
+                ct);
+
+            return (true, data, null, null);
         }
         catch (HttpRequestException ex)
         {
@@ -412,22 +435,35 @@ public class ParamedicController : Controller
         }
         catch (JsonException)
         {
-            return (false, null, "The server returned a response that could not be read.", null);
+            return (false, null,
+                "The server returned a response that could not be read.", null);
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
-            return (false, null, "The request to the server timed out. Please try again.", null);
+            return (false, null,
+                "The request to the server timed out. Please try again.", null);
         }
     }
 
-    private async Task<(bool Success, TResponse? Data, string? Error, int? StatusCode)> PostAsync<TRequest, TResponse>(
+    private async Task<(
+        bool Success,
+        TResponse? Data,
+        string? Error,
+        int? StatusCode)> PostAsync<TRequest, TResponse>(
         string endpoint,
         TRequest body,
-        CancellationToken ct) where TResponse : class
+        CancellationToken ct)
+        where TResponse : class
     {
         try
         {
-            return (true, await _api.PostAsync<TRequest, TResponse>(endpoint, body, ct), null, null);
+            var data = await _api.PostAsync<TRequest, TResponse>(
+                endpoint,
+                body,
+                GetAccessToken(),
+                ct);
+
+            return (true, data, null, null);
         }
         catch (HttpRequestException ex)
         {
@@ -435,27 +471,32 @@ public class ParamedicController : Controller
         }
         catch (JsonException)
         {
-            return (false, null, "The server returned a response that could not be read.", null);
+            return (false, null,
+                "The server returned a response that could not be read.", null);
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
-            return (false, null, "The request to the server timed out. Please try again.", null);
+            return (false, null,
+                "The request to the server timed out. Please try again.", null);
         }
     }
 
-    private async Task<(bool Success, string? Error, int? StatusCode)> PutNoContentAsync<TRequest>(
+    private async Task<(
+        bool Success,
+        string? Error,
+        int? StatusCode)> PutNoContentAsync<TRequest>(
         string endpoint,
         TRequest body,
         CancellationToken ct)
     {
         try
         {
-            await _api.PutAsync<TRequest, object>(endpoint, body, ct);
-            return (true, null, null);
-        }
-        catch (JsonException)
-        {
-            // ApiClient always reads a JSON body; a 204 response has no body.
+            await _api.PutNoContentAsync(
+                endpoint,
+                body,
+                GetAccessToken(),
+                ct);
+
             return (true, null, null);
         }
         catch (HttpRequestException ex)
@@ -464,7 +505,8 @@ public class ParamedicController : Controller
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
-            return (false, "The request to the server timed out. Please try again.", null);
+            return (false,
+                "The request to the server timed out. Please try again.", null);
         }
     }
 
