@@ -1,0 +1,30 @@
+﻿@* Right side of the navbar: Login/Register or the user name + Logout *@
+
+<ul class="navbar-nav align-items-lg-center gap-lg-2">
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        var name = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "";
+        <li class="nav-item d-flex align-items-center gap-2 py-2 py-lg-0">
+            <span class="se-avatar">@(name.Length > 0 ? name[0].ToString().ToUpper() : "?")</span>
+            <span class="text-dark">@name</span>
+            @if (User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is string role)
+            {
+                <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis">@role</span>
+            }
+        </li>
+        <li class="nav-item">
+            <form method="post" asp-controller="Account" asp-action="Logout" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Logout</button>
+            </form>
+        </li>
+    }
+    else
+    {
+        <li class="nav-item">
+            <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Login</a>
+        </li>
+        <li class="nav-item">
+            <a class="btn btn-sm btn-danger se-btn" asp-controller="Account" asp-action="Register">Register</a>
+        </li>
+    }
+</ul>
