@@ -12,5 +12,6 @@ namespace SmartEmergency.Application.Auth.Interfaces
         Task LogoutAsync();
 
         Task<AuthResultDto> CreateUserAsync(CreateUserDto dto);
+        Task<List<UserDto>> GetUsersAsync();
     }
 }

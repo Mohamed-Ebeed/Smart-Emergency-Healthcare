@@ -1,4 +1,5 @@
 ﻿
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
 namespace SmartEmergency.Web.Services.Api
@@ -14,11 +15,22 @@ namespace SmartEmergency.Web.Services.Api
 
         public async Task<T?> GetAsync<T>(
             string endpoint,
+            string? accessToken = null,
             CancellationToken cancellationToken = default)
             where T : class
         {
-            var response = await _httpClient.GetAsync(
-                endpoint,
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                endpoint);
+
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", accessToken);
+            }
+
+            var response = await _httpClient.SendAsync(
+                request,
                 cancellationToken);
 
             response.EnsureSuccessStatusCode();
@@ -30,12 +42,25 @@ namespace SmartEmergency.Web.Services.Api
         public async Task<TResponse?> PostAsync<TRequest, TResponse>(
             string endpoint,
             TRequest data,
+            string? accessToken = null,
             CancellationToken cancellationToken = default)
             where TResponse : class
         {
-            var response = await _httpClient.PostAsJsonAsync(
-                endpoint,
-                data,
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                endpoint)
+            {
+                Content = JsonContent.Create(data)
+            };
+
+            if (!string.IsNullOrWhiteSpace(accessToken))
+            {
+                request.Headers.Authorization =
+                    new AuthenticationHeaderValue("Bearer", accessToken);
+            }
+
+            var response = await _httpClient.SendAsync(
+                request,
                 cancellationToken);
 
             response.EnsureSuccessStatusCode();
