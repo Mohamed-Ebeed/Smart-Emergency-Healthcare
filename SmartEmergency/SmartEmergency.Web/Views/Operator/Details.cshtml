@@ -35,12 +35,30 @@
         <div class="card se-card border-0 mb-3">
             <div class="card-body p-4">
                 <h2 class="h5 fw-bold">Hospital coordination</h2>
-                <p class="small text-muted">Ask the API to select and contact the next suitable hospital based on the request and current availability.</p>
-                <form asp-action="SendToNextHospital" method="post">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
-                    <button type="submit" class="btn btn-primary w-100" @(Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Cancelled || Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Completed ? "disabled" : "")>Send to next suitable hospital</button>
-                </form>
+                @if (Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Submitted)
+                {
+                    <p class="small text-muted">Review the submitted emergency request and confirm it before contacting a hospital.</p>
+                    <form asp-action="ChangeStatus" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                        <input type="hidden" name="newStatus" value="Confirmed" />
+                        <button type="submit" class="btn btn-success w-100">Confirm request</button>
+                    </form>
+                }
+                else if (Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Confirmed ||
+                         Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.SentToHospital)
+                {
+                    <p class="small text-muted">Ask the API to select and contact the next suitable hospital based on the request and current availability.</p>
+                    <form asp-action="SendToNextHospital" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                        <button type="submit" class="btn btn-primary w-100">Send to next suitable hospital</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="small text-muted">Hospital coordination is unavailable for a request in the current status.</p>
+                }
             </div>
         </div>
         <div class="card se-card border-0">
