@@ -1,0 +1,55 @@
+@using SmartEmergency.Application.EmergencyRequests.DTOs
+@model EmergencyRequestDto
+@{
+    ViewData["Title"] = $"Request #{Model.EmergencyRequestId}";
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <a asp-action="Requests" class="small text-decoration-none">&larr; Back to requests</a>
+        <h1 class="h2 fw-bold mt-2 mb-1">Emergency Request #@Model.EmergencyRequestId</h1>
+        <p class="text-muted mb-0">Review case information and coordinate hospital assignment.</p>
+    </div>
+    <span class="badge rounded-pill text-bg-light border px-3 py-2">@Model.CurrentStatus</span>
+</div>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card se-card border-0 h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-4">Case information</h2>
+                <div class="row g-4">
+                    <div class="col-sm-6"><div class="small text-muted">Emergency type</div><div class="fw-semibold">@(Model.EmergencyTypeName ?? "Not specified")</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Priority</div><div class="fw-semibold">@(Model.Priority?.ToString() ?? "Not assigned")</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Patient reference</div><div class="fw-semibold">#@Model.PatientId</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Created</div><div class="fw-semibold">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</div></div>
+                    <div class="col-12"><div class="small text-muted">Address</div><div class="fw-semibold">@(Model.AddressText ?? "No address provided")</div></div>
+                    <div class="col-12"><div class="small text-muted">Description</div><p class="mb-0">@(Model.Description ?? "No description provided.")</p></div>
+                    @if (Model.Latitude.HasValue && Model.Longitude.HasValue)
+                    {
+                        <div class="col-12"><div class="small text-muted">Coordinates</div><div class="fw-semibold">@Model.Latitude, @Model.Longitude</div></div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card se-card border-0 mb-3">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">Hospital coordination</h2>
+                <p class="small text-muted">Ask the API to select and contact the next suitable hospital based on the request and current availability.</p>
+                <form asp-action="SendToNextHospital" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                    <button type="submit" class="btn btn-primary w-100" @(Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Cancelled || Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Completed ? "disabled" : "")>Send to next suitable hospital</button>
+                </form>
+            </div>
+        </div>
+        <div class="card se-card border-0">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold">Timeline</h2>
+                <div class="small text-muted">Picked up</div><div class="mb-3">@(Model.PickedUpAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+                <div class="small text-muted">Arrived at hospital</div><div class="mb-3">@(Model.ArrivedAtHospitalAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+                <div class="small text-muted">Closed</div><div>@(Model.ClosedAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+            </div>
+        </div>
+    </div>
+</div>
