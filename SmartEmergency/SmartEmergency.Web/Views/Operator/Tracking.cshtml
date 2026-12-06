@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Ambulance Tracking";
+}
+<div class="mb-4">
+    <a asp-action="Requests" class="small text-decoration-none">&larr; Back to requests</a>
+    <h1 class="h2 fw-bold mt-2 mb-1">Ambulance Tracking</h1>
+    <p class="text-muted mb-0">Ambulance availability and location overview.</p>
+</div>
+<div class="card se-card border-0">
+    <div class="card-body p-4 p-lg-5 text-center">
+        <div class="se-tile-icon se-grad-warning mx-auto mb-3"><span class="fs-4">⌖</span></div>
+        <h2 class="h5 fw-bold">Live tracking feed is not available yet</h2>
+        <p class="text-muted mb-0">The current API exposes ambulance data per hospital and location updates, but it does not yet provide an operator-wide tracking feed. This page is kept available without displaying fabricated locations. Live map updates can be connected when the operator tracking endpoint and MVC SignalR client are completed.</p>
+        <a asp-action="Requests" class="btn btn-outline-primary mt-4">Return to emergency requests</a>
+    </div>
+</div>
