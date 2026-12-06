@@ -429,8 +429,6 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             ct);
     }
 
-
-
     public async Task<AmbulanceAssignmentDto> AssignAmbulanceAsync(
         long requestId,
         AssignAmbulanceDto dto,
@@ -616,8 +614,6 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             ct);
     }
 
-
-
     public async Task<List<AmbulanceAssignmentDto>> GetAmbulanceAssignmentsAsync(
         long requestId,
         string userId,
@@ -718,6 +714,25 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .OrderByDescending(a => a.AssignedAt)
             .Select(ToAmbulanceAssignmentDto)
             .ToListAsync(ct);
+    }
+
+    public async Task<bool> HasActiveParamedicAssignmentForPatientAsync(
+        int patientId,
+        string paramedicUserId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(paramedicUserId))
+            return false;
+
+        return await _db.AmbulanceAssignments
+            .AsNoTracking()
+            .AnyAsync(a =>
+                a.EmergencyRequest.PatientId == patientId &&
+                a.Paramedic.UserId == paramedicUserId &&
+                a.Paramedic.IsActive &&
+                a.CompletedAt == null &&
+                a.AssignmentStatus == AssignmentStatus.Accepted,
+                ct);
     }
 
     public async Task EnsureCanViewRequestAsync(

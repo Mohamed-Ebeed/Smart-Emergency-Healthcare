@@ -13,6 +13,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // MVC
 builder.Services.AddControllersWithViews();
 
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
 
 builder.Services.AddHttpClient<ApiClient>(client =>
 {

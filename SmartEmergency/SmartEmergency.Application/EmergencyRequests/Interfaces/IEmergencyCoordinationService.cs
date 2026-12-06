@@ -72,4 +72,9 @@ public interface IEmergencyCoordinationService
     Task<List<AmbulanceAssignmentDto>> GetMyAmbulanceAssignmentsAsync(
         string paramedicUserId,
         CancellationToken ct = default);
+
+    Task<bool> HasActiveParamedicAssignmentForPatientAsync(
+        int patientId,
+        string paramedicUserId,
+        CancellationToken ct = default);
 }
