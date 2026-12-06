@@ -4,40 +4,85 @@
     ViewData["Title"] = "My Health Overview";
 }
 
-<h1 class="h3 mb-3">My Health Overview</h1>
-<partial name="_Alerts" />
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Patient</div>
+        <h1 class="h2 fw-bold mb-1">My Health Overview</h1>
+        <p class="text-muted mb-0">Your medical information in one place, ready for the doctors.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" asp-action="Profile">My profile</a>
+        <a class="btn btn-danger se-btn" asp-action="MedicalInformation">Medical information</a></div>
+</div>
 
 @if (Model.LoadError is not null)
 {
-    <div class="alert alert-danger">@Model.LoadError</div>
+    <div class="alert alert-danger d-flex align-items-center gap-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span>@Model.LoadError</span></div>
 }
 
 @if (Model.LoadError is null)
 {
-<div>
-
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.ChronicDiseases.Count</div><div class="text-muted">Chronic diseases</div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.Allergies.Count</div><div class="text-muted">Allergies</div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.Medications.Count</div><div class="text-muted">Medications</div></div></div></div>
-    <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">@Model.EmergencyContacts.Count</div><div class="text-muted">Emergency contacts</div></div></div></div>
+    <div class="col-6 col-lg-3">
+        <div class="card se-card border-0 h-100 se-fade" style="animation-delay:0.05s">
+            <div class="card-body p-4">
+                <div class="se-tile-icon se-grad-danger mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 10.4 8.8 10.4s8.8-5 8.8-10.4z"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg></div>
+                <div class="se-stat-num">@Model.ChronicDiseases.Count</div>
+                <div class="text-muted small">Chronic diseases</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card se-card border-0 h-100 se-fade" style="animation-delay:0.11s">
+            <div class="card-body p-4">
+                <div class="se-tile-icon se-grad-warning mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></div>
+                <div class="se-stat-num">@Model.Allergies.Count</div>
+                <div class="text-muted small">Allergies</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card se-card border-0 h-100 se-fade" style="animation-delay:0.17s">
+            <div class="card-body p-4">
+                <div class="se-tile-icon se-grad-primary mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></div>
+                <div class="se-stat-num">@Model.Medications.Count</div>
+                <div class="text-muted small">Medications</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card se-card border-0 h-100 se-fade" style="animation-delay:0.23s">
+            <div class="card-body p-4">
+                <div class="se-tile-icon se-grad-success mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></div>
+                <div class="se-stat-num">@Model.EmergencyContacts.Count</div>
+                <div class="text-muted small">Emergency contacts</div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @if (Model.MedicalProfile is null)
 {
-    <div class="alert alert-info">No medical profile has been created for you yet. A doctor or an admin will add it.</div>
-}
-else
-{
-    <div class="card mb-4">
-        <div class="card-body">
-            <h2 class="h5">Blood type: <span class="badge bg-danger">@(Model.MedicalProfile.BloodType ?? "Unknown")</span></h2>
-            <p class="mb-0 text-muted small">Last updated @Model.MedicalProfile.LastUpdatedAt.ToString("yyyy-MM-dd HH:mm")</p>
+    <div class="card se-card border-0 se-fade">
+        <div class="card-body p-4">
+            <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><p class="mb-0">No medical profile has been created for you yet. A doctor or an admin will add it.</p></div>
         </div>
     </div>
 }
-
-<a class="btn btn-primary" asp-action="Profile">My profile</a>
-<a class="btn btn-outline-primary" asp-action="MedicalInformation">Medical information</a>
-</div>
+else
+{
+    <div class="card se-card border-0 se-fade" style="animation-delay:.3s">
+        <div class="card-body p-4 d-flex flex-wrap align-items-center gap-4">
+            <div class="se-blood">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>
+                <span>@(Model.MedicalProfile.BloodType ?? "?")</span>
+            </div>
+            <div class="flex-grow-1">
+                <div class="text-muted small">Blood type</div>
+                <h2 class="h4 fw-bold mb-1">@(Model.MedicalProfile.BloodType ?? "Unknown")</h2>
+                <p class="mb-0 text-muted small">Last updated @Model.MedicalProfile.LastUpdatedAt.ToString("yyyy-MM-dd HH:mm") &middot; managed by your doctor</p>
+            </div>
+            <a class="btn btn-outline-danger" asp-action="MedicalInformation">View details <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+    </div>
+}
 }

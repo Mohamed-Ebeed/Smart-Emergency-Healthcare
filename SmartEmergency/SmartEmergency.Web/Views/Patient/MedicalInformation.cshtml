@@ -4,12 +4,18 @@
     ViewData["Title"] = "Medical Information";
 }
 
-<h1 class="h3 mb-3">Medical Information</h1>
-<partial name="_Alerts" />
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Patient</div>
+        <h1 class="h2 fw-bold mb-1">Medical Information</h1>
+        <p class="text-muted mb-0">Your health record. Keep it updated so the paramedics and doctors know how to help you.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" asp-action="Index"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Back</a></div>
+</div>
 
 @if (Model.LoadError is not null)
 {
-    <div class="alert alert-danger">@Model.LoadError</div>
+    <div class="alert alert-danger d-flex align-items-center gap-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span>@Model.LoadError</span></div>
 }
 
 @if (Model.LoadError is null)
@@ -17,19 +23,16 @@
 <div>
 
     @* ================= General medical profile (READ ONLY for the patient) ================= *@
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between">
-            <strong>Medical profile</strong>
-            <span class="badge bg-secondary">Read-only - managed by your doctor</span>
-        </div>
-        <div class="card-body">
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="fw-semibold">Medical profile</span><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis ms-auto">Read-only · managed by your doctor</span></div>
+        <div class="card-body p-4">
             @if (Model.MedicalProfile is null)
             {
-                <p class="text-muted mb-0">No medical profile has been created for you yet.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><p class="mb-0">No medical profile has been created for you yet.</p></div>
             }
             else
             {
-                <dl class="row mb-0">
+                <dl class="row mb-0 se-dl">
                     <dt class="col-sm-3">Blood type</dt><dd class="col-sm-9">@(Model.MedicalProfile.BloodType ?? "-")</dd>
                     <dt class="col-sm-3">Primary conditions</dt><dd class="col-sm-9">@(Model.MedicalProfile.PrimaryConditions ?? "-")</dd>
                     <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@(Model.MedicalProfile.CurrentNotes ?? "-")</dd>
@@ -40,39 +43,39 @@
     </div>
 
     @* ================= Chronic diseases ================= *@
-    <div class="card mb-4">
-        <div class="card-header"><strong>Chronic diseases</strong> <span class="badge bg-primary">@Model.ChronicDiseases.Count</span></div>
-        <div class="card-body">
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 10.4 8.8 10.4s8.8-5 8.8-10.4z"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg></span><span class="fw-semibold">Chronic diseases</span><span class="badge rounded-pill se-count ms-2">@Model.ChronicDiseases.Count</span></div>
+        <div class="card-body p-4">
             @if (Model.ChronicDiseases.Count == 0)
             {
-                <p class="text-muted">You have not added any chronic diseases.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p class="mb-0">You have not added any chronic diseases yet.</p></div>
             }
             else
             {
                 <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead><tr><th>Name</th><th>Diagnosed</th><th>Notes</th><th style="width:260px"></th></tr></thead>
+                <table class="table align-middle se-table">
+                    <thead><tr><th>Name</th><th>Diagnosed</th><th>Notes</th><th style="width:240px"></th></tr></thead>
                     <tbody>
                     @foreach (var d in Model.ChronicDiseases)
                     {
                         <tr>
-                            <td>@d.Name<div class="small text-muted">@d.Description</div></td>
+                            <td class="fw-semibold">@d.Name<div class="small text-muted">@d.Description</div></td>
                             <td>@(d.DiagnosedAt?.ToString("yyyy-MM-dd") ?? "-")</td>
                             <td>@d.Notes</td>
                             <td>
-                                <details class="mb-1">
-                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                <details class="mb-2 se-details">
+                                    <summary class="btn btn-sm btn-light border"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit</summary>
                                     <form asp-action="UpdateChronicDisease" method="post" class="mt-2">
                                         <input type="hidden" name="id" value="@d.Id" />
                                         <input type="hidden" name="Name" value="@d.Name" />
                                         <input type="date" class="form-control form-control-sm mb-1" name="DiagnosedAt" value="@(d.DiagnosedAt?.ToString("yyyy-MM-dd"))" />
                                         <input type="text" class="form-control form-control-sm mb-1" name="Notes" maxlength="500" placeholder="Notes" value="@d.Notes" />
-                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                        <button type="submit" class="btn btn-sm btn-danger" data-loading-text="Saving...">Save</button>
                                     </form>
                                 </details>
                                 <form asp-action="RemoveChronicDisease" method="post" onsubmit="return confirm('Remove this chronic disease?');">
                                     <input type="hidden" name="id" value="@d.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> Remove</button>
                                 </form>
                             </td>
                         </tr>
@@ -82,53 +85,53 @@
                 </div>
             }
 
-            <details>
-                <summary class="btn btn-sm btn-success">Add chronic disease</summary>
+            <details class="se-add-box">
+                <summary class="btn btn-sm btn-outline-danger se-add"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add chronic disease</summary>
                 <form asp-action="AddChronicDisease" method="post" class="row g-2 mt-2">
                     <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
                     <div class="col-md-3"><input type="date" class="form-control" name="DiagnosedAt" /></div>
                     <div class="col-md-5"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
                     <div class="col-md-9"><input type="text" class="form-control" name="Notes" placeholder="Notes" maxlength="500" /></div>
-                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-danger se-btn w-100" data-loading-text="Adding...">Add</button></div>
                 </form>
             </details>
         </div>
     </div>
 
     @* ================= Allergies ================= *@
-    <div class="card mb-4">
-        <div class="card-header"><strong>Allergies</strong> <span class="badge bg-primary">@Model.Allergies.Count</span></div>
-        <div class="card-body">
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-warning"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span><span class="fw-semibold">Allergies</span><span class="badge rounded-pill se-count ms-2">@Model.Allergies.Count</span></div>
+        <div class="card-body p-4">
             @if (Model.Allergies.Count == 0)
             {
-                <p class="text-muted">You have not added any allergies.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p class="mb-0">You have not added any allergies yet.</p></div>
             }
             else
             {
                 <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead><tr><th>Name</th><th>Severity</th><th>Reaction</th><th style="width:260px"></th></tr></thead>
+                <table class="table align-middle se-table">
+                    <thead><tr><th>Name</th><th>Severity</th><th>Reaction</th><th style="width:240px"></th></tr></thead>
                     <tbody>
                     @foreach (var a in Model.Allergies)
                     {
                         <tr>
-                            <td>@a.Name<div class="small text-muted">@a.Description</div></td>
+                            <td class="fw-semibold">@a.Name<div class="small text-muted">@a.Description</div></td>
                             <td>@(a.Severity ?? "-")</td>
                             <td>@(a.Reaction ?? "-")</td>
                             <td>
-                                <details class="mb-1">
-                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                <details class="mb-2 se-details">
+                                    <summary class="btn btn-sm btn-light border"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit</summary>
                                     <form asp-action="UpdateAllergy" method="post" class="mt-2">
                                         <input type="hidden" name="id" value="@a.Id" />
                                         <input type="hidden" name="Name" value="@a.Name" />
                                         <input type="text" class="form-control form-control-sm mb-1" name="Severity" maxlength="50" placeholder="Severity" value="@a.Severity" />
                                         <input type="text" class="form-control form-control-sm mb-1" name="Reaction" maxlength="300" placeholder="Reaction" value="@a.Reaction" />
-                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                        <button type="submit" class="btn btn-sm btn-danger" data-loading-text="Saving...">Save</button>
                                     </form>
                                 </details>
                                 <form asp-action="RemoveAllergy" method="post" onsubmit="return confirm('Remove this allergy?');">
                                     <input type="hidden" name="id" value="@a.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> Remove</button>
                                 </form>
                             </td>
                         </tr>
@@ -138,43 +141,43 @@
                 </div>
             }
 
-            <details>
-                <summary class="btn btn-sm btn-success">Add allergy</summary>
+            <details class="se-add-box">
+                <summary class="btn btn-sm btn-outline-danger se-add"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add allergy</summary>
                 <form asp-action="AddAllergy" method="post" class="row g-2 mt-2">
                     <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
                     <div class="col-md-3"><input type="text" class="form-control" name="Severity" placeholder="Severity" maxlength="50" /></div>
                     <div class="col-md-5"><input type="text" class="form-control" name="Reaction" placeholder="Reaction" maxlength="300" /></div>
                     <div class="col-md-9"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
-                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-danger se-btn w-100" data-loading-text="Adding...">Add</button></div>
                 </form>
             </details>
         </div>
     </div>
 
     @* ================= Medications ================= *@
-    <div class="card mb-4">
-        <div class="card-header"><strong>Medications</strong> <span class="badge bg-primary">@Model.Medications.Count</span></div>
-        <div class="card-body">
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><span class="fw-semibold">Medications</span><span class="badge rounded-pill se-count ms-2">@Model.Medications.Count</span></div>
+        <div class="card-body p-4">
             @if (Model.Medications.Count == 0)
             {
-                <p class="text-muted">You have not added any medications.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p class="mb-0">You have not added any medications yet.</p></div>
             }
             else
             {
                 <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead><tr><th>Name</th><th>Dosage</th><th>Frequency</th><th>Period</th><th style="width:260px"></th></tr></thead>
+                <table class="table align-middle se-table">
+                    <thead><tr><th>Name</th><th>Dosage</th><th>Frequency</th><th>Period</th><th style="width:240px"></th></tr></thead>
                     <tbody>
                     @foreach (var m in Model.Medications)
                     {
                         <tr>
-                            <td>@m.Name<div class="small text-muted">@m.Description</div></td>
+                            <td class="fw-semibold">@m.Name<div class="small text-muted">@m.Description</div></td>
                             <td>@(m.Dosage ?? "-")</td>
                             <td>@(m.Frequency ?? "-")</td>
                             <td>@(m.StartDate?.ToString("yyyy-MM-dd") ?? "-") &rarr; @(m.EndDate?.ToString("yyyy-MM-dd") ?? "ongoing")</td>
                             <td>
-                                <details class="mb-1">
-                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                <details class="mb-2 se-details">
+                                    <summary class="btn btn-sm btn-light border"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit</summary>
                                     <form asp-action="UpdateMedication" method="post" class="mt-2">
                                         <input type="hidden" name="id" value="@m.Id" />
                                         <input type="hidden" name="Name" value="@m.Name" />
@@ -182,12 +185,12 @@
                                         <input type="text" class="form-control form-control-sm mb-1" name="Frequency" maxlength="100" placeholder="Frequency" value="@m.Frequency" />
                                         <input type="date" class="form-control form-control-sm mb-1" name="StartDate" value="@(m.StartDate?.ToString("yyyy-MM-dd"))" />
                                         <input type="date" class="form-control form-control-sm mb-1" name="EndDate" value="@(m.EndDate?.ToString("yyyy-MM-dd"))" />
-                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                        <button type="submit" class="btn btn-sm btn-danger" data-loading-text="Saving...">Save</button>
                                     </form>
                                 </details>
                                 <form asp-action="RemoveMedication" method="post" onsubmit="return confirm('Remove this medication?');">
                                     <input type="hidden" name="id" value="@m.Id" />
-                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> Remove</button>
                                 </form>
                             </td>
                         </tr>
@@ -197,8 +200,8 @@
                 </div>
             }
 
-            <details>
-                <summary class="btn btn-sm btn-success">Add medication</summary>
+            <details class="se-add-box">
+                <summary class="btn btn-sm btn-outline-danger se-add"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add medication</summary>
                 <form asp-action="AddMedication" method="post" class="row g-2 mt-2">
                     <div class="col-md-4"><input type="text" class="form-control" name="Name" placeholder="Name *" required minlength="2" maxlength="150" /></div>
                     <div class="col-md-4"><input type="text" class="form-control" name="Dosage" placeholder="Dosage" maxlength="100" /></div>
@@ -206,35 +209,35 @@
                     <div class="col-md-3"><input type="date" class="form-control" name="StartDate" /></div>
                     <div class="col-md-3"><input type="date" class="form-control" name="EndDate" /></div>
                     <div class="col-md-6"><input type="text" class="form-control" name="Description" placeholder="Description" maxlength="500" /></div>
-                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-danger se-btn w-100" data-loading-text="Adding...">Add</button></div>
                 </form>
             </details>
         </div>
     </div>
 
     @* ================= Emergency contacts ================= *@
-    <div class="card mb-4">
-        <div class="card-header"><strong>Emergency contacts</strong> <span class="badge bg-primary">@Model.EmergencyContacts.Count</span></div>
-        <div class="card-body">
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span><span class="fw-semibold">Emergency contacts</span><span class="badge rounded-pill se-count ms-2">@Model.EmergencyContacts.Count</span></div>
+        <div class="card-body p-4">
             @if (Model.EmergencyContacts.Count == 0)
             {
-                <p class="text-muted">You have not added any emergency contacts.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p class="mb-0">You have not added any emergency contacts yet.</p></div>
             }
             else
             {
                 <div class="table-responsive">
-                <table class="table align-middle">
-                    <thead><tr><th>Name</th><th>Relationship</th><th>Phone</th><th style="width:280px"></th></tr></thead>
+                <table class="table align-middle se-table">
+                    <thead><tr><th>Name</th><th>Relationship</th><th>Phone</th><th style="width:260px"></th></tr></thead>
                     <tbody>
                     @foreach (var c in Model.EmergencyContacts)
                     {
                         <tr>
-                            <td>@c.FullName @if (c.IsPrimary) { <span class="badge bg-success">Primary</span> }</td>
+                            <td class="fw-semibold">@c.FullName @if (c.IsPrimary) { <span class="badge rounded-pill bg-success-subtle text-success-emphasis ms-1">Primary</span> }</td>
                             <td>@(c.Relationship ?? "-")</td>
                             <td dir="ltr">@c.PhoneNumber</td>
                             <td>
-                                <details class="mb-1">
-                                    <summary class="btn btn-sm btn-outline-secondary">Edit</summary>
+                                <details class="mb-2 se-details">
+                                    <summary class="btn btn-sm btn-light border"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg> Edit</summary>
                                     <form asp-action="UpdateEmergencyContact" method="post" class="mt-2">
                                         <input type="hidden" name="id" value="@c.Id" />
                                         <input type="text" class="form-control form-control-sm mb-1" name="FullName" required minlength="2" maxlength="150" value="@c.FullName" />
@@ -245,20 +248,20 @@
                                             <input type="hidden" name="IsPrimary" value="false" />
                                             <label class="form-check-label">Primary contact</label>
                                         </div>
-                                        <button type="submit" class="btn btn-sm btn-primary" data-loading-text="Saving...">Save</button>
+                                        <button type="submit" class="btn btn-sm btn-danger" data-loading-text="Saving...">Save</button>
                                     </form>
                                 </details>
-                                <div class="d-flex gap-1">
+                                <div class="d-flex flex-wrap gap-1">
                                     @if (!c.IsPrimary)
                                     {
                                         <form asp-action="SetPrimaryEmergencyContact" method="post">
                                             <input type="hidden" name="id" value="@c.Id" />
-                                            <button type="submit" class="btn btn-sm btn-outline-success">Make primary</button>
+                                            <button type="submit" class="btn btn-sm btn-outline-success"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg> Make primary</button>
                                         </form>
                                     }
                                     <form asp-action="RemoveEmergencyContact" method="post" onsubmit="return confirm('Remove this contact?');">
                                         <input type="hidden" name="id" value="@c.Id" />
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> Remove</button>
                                     </form>
                                 </div>
                             </td>
@@ -269,8 +272,8 @@
                 </div>
             }
 
-            <details>
-                <summary class="btn btn-sm btn-success">Add emergency contact</summary>
+            <details class="se-add-box">
+                <summary class="btn btn-sm btn-outline-danger se-add"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add emergency contact</summary>
                 <form asp-action="AddEmergencyContact" method="post" class="row g-2 mt-2">
                     <div class="col-md-4"><input type="text" class="form-control" name="FullName" placeholder="Full name *" required minlength="2" maxlength="150" /></div>
                     <div class="col-md-3"><input type="text" class="form-control" name="Relationship" placeholder="Relationship" maxlength="50" /></div>
@@ -282,13 +285,12 @@
                             <label class="form-check-label">Primary</label>
                         </div>
                     </div>
-                    <div class="col-md-3"><button type="submit" class="btn btn-success w-100" data-loading-text="Adding...">Add</button></div>
+                    <div class="col-md-3"><button type="submit" class="btn btn-danger se-btn w-100" data-loading-text="Adding...">Add</button></div>
                 </form>
             </details>
         </div>
     </div>
 
-    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
 </div>
 }
 

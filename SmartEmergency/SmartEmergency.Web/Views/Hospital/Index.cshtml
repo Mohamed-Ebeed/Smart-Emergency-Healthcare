@@ -4,12 +4,18 @@
     ViewData["Title"] = "Hospital Dashboard";
 }
 
-<h1 class="h3 mb-3">Hospital Dashboard</h1>
-<partial name="_Alerts" />
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Hospital staff</div>
+        <h1 class="h2 fw-bold mb-1">Hospital Dashboard</h1>
+        <p class="text-muted mb-0">Answer emergency requests and manage your ambulances.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-danger se-btn" asp-action="Assignments"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg> Emergency assignments</a></div>
+</div>
 
 @if (Model.LoadError is not null)
 {
-    <div class="alert alert-danger">@Model.LoadError</div>
+    <div class="alert alert-danger d-flex align-items-center gap-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span>@Model.LoadError</span></div>
 }
 
 @if (Model.LoadError is null)
@@ -17,46 +23,57 @@
 <div>
     <div class="row g-3 mb-4">
         <div class="col-md-6">
-            <div class="card h-100">
-                <div class="card-header"><strong>Open an emergency request</strong></div>
-                <div class="card-body">
+            <div class="card se-card border-0 h-100 se-fade">
+                <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="fw-semibold">Open an emergency request</span></div>
+                <div class="card-body p-4">
                     <form asp-action="Assignments" method="get" class="d-flex gap-2">
-                        <input type="number" min="1" class="form-control" name="requestId" placeholder="Emergency request number" required />
-                        <button type="submit" class="btn btn-primary">Find</button>
+                        <div class="input-group se-input">
+                            <span class="input-group-text"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+                            <input type="number" min="1" class="form-control" name="requestId" placeholder="Emergency request number" required />
+                        </div>
+                        <button type="submit" class="btn btn-danger se-btn px-4">Find</button>
                     </form>
                     @if (!Model.IncomingListAvailable)
                     {
-                        <div class="alert alert-warning mt-3 mb-0 small">
+                        <div class="alert alert-warning mt-3 mb-0 small d-flex gap-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><div>
                             The list of assignments received by the hospital is not available from the API yet
                             (the API only returns assignments per request). Enter the request number above until it is added.
-                        </div>
+                        </div></div>
                     }
                 </div>
             </div>
         </div>
         <div class="col-md-6">
-            <div class="card h-100">
-                <div class="card-header"><strong>Workflow</strong></div>
-                <div class="card-body small">
-                    Patient request &rarr; Operator sends to hospital &rarr; <strong>Hospital accepts / rejects</strong>
-                    &rarr; Hospital assigns ambulance + paramedic &rarr; Paramedic handles the emergency.
+            <div class="card se-card border-0 h-100 se-fade" style="animation-delay:.08s">
+                <div class="se-panel-head"><span class="se-head-icon se-soft-primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/></svg></span><span class="fw-semibold">Workflow</span></div>
+                <div class="card-body p-4">
+                    <ol class="se-steps mb-0">
+                        <li>Patient sends a request</li>
+                        <li>Operator sends it to the hospital</li>
+                        <li class="active"><strong>Hospital accepts or rejects</strong></li>
+                        <li>Hospital assigns ambulance + paramedic</li>
+                        <li>Paramedic handles the emergency</li>
+                    </ol>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="card">
-        <div class="card-header"><strong>Ambulance fleet</strong></div>
-        <div class="card-body">
+    <div class="card se-card border-0 se-fade" style="animation-delay:.16s">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-warning"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg></span><span class="fw-semibold">Ambulance fleet</span></div>
+        <div class="card-body p-4">
             <form asp-action="Index" method="get" class="d-flex gap-2 mb-3">
-                <select class="form-select" name="hospitalId">
+                <div class="input-group se-input">
+                    <span class="input-group-text"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg></span>
+                    <select class="form-select" name="hospitalId">
                     <option value="">Choose a hospital...</option>
                     @foreach (var h in Model.Hospitals)
                     {
                         <option value="@h.HospitalId" selected="@(Model.SelectedHospitalId == h.HospitalId)">@h.Name</option>
                     }
-                </select>
-                <button type="submit" class="btn btn-outline-primary">Show</button>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-danger px-4">Show</button>
             </form>
 
             @if (Model.AmbulancesError is not null)
@@ -65,25 +82,25 @@
             }
             else if (Model.SelectedHospitalId is null)
             {
-                <p class="text-muted mb-0">Choose a hospital to see its ambulances.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg><p class="mb-0">Choose a hospital to see its ambulances.</p></div>
             }
             else if (Model.Ambulances.Count == 0)
             {
-                <p class="text-muted mb-0">This hospital has no ambulances.</p>
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg><p class="mb-0">This hospital has no ambulances.</p></div>
             }
             else
             {
-                <p>
-                    <span class="badge bg-success">Available @Model.AvailableCount</span>
-                    <span class="badge bg-warning text-dark">Busy @Model.BusyCount</span>
-                    <span class="badge bg-secondary">Offline @Model.OfflineCount</span>
-                </p>
-                <table class="table table-sm mb-0">
+                <div class="row g-3 mb-3">
+                    <div class="col-4"><div class="se-mini-stat se-soft-success"><div class="se-stat-num">@Model.AvailableCount</div><div class="small">Available</div></div></div>
+                    <div class="col-4"><div class="se-mini-stat se-soft-warning"><div class="se-stat-num">@Model.BusyCount</div><div class="small">Busy</div></div></div>
+                    <div class="col-4"><div class="se-mini-stat se-soft-secondary"><div class="se-stat-num">@Model.OfflineCount</div><div class="small">Offline</div></div></div>
+                </div>
+                <table class="table align-middle se-table mb-0">
                     <thead><tr><th>Vehicle</th><th>Status</th></tr></thead>
                     <tbody>
                     @foreach (var a in Model.Ambulances)
                     {
-                        <tr><td>@a.VehicleNumber</td><td><span class="badge @a.BadgeClass">@a.StatusText</span></td></tr>
+                        <tr><td class="fw-semibold"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg> @a.VehicleNumber</td><td><span class="badge rounded-pill @a.BadgeClass">@a.StatusText</span></td></tr>
                     }
                     </tbody>
                 </table>
