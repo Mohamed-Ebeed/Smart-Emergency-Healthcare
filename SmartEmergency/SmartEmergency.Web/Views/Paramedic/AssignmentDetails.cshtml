@@ -1,0 +1,451 @@
+@using SmartEmergency.Web.ViewModels.Paramedic
+@using SmartEmergency.Web.ViewModels.EmergencyRequest
+@model ParamedicAssignmentDetailsViewModel
+@{
+    ViewData["Title"] = "Assignment #" + Model.Assignment.AssignmentId;
+}
+
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Paramedic</div>
+        <h1 class="h2 fw-bold mb-1">Assignment #@Model.Assignment.AssignmentId</h1>
+        <p class="text-muted mb-0">
+            Emergency request #@Model.Assignment.EmergencyRequestId - @Model.Assignment.EmergencyTypeName
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="AssignmentDetails" asp-route-assignmentId="@Model.Assignment.AssignmentId"
+           class="btn btn-outline-secondary">Refresh</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Request.LoadWarning))
+{
+    <div class="alert alert-warning">@Model.Request.LoadWarning</div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head justify-content-between">
+                <span class="d-flex align-items-center gap-2"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg></span><span class="fw-semibold">Assignment and request</span></span>
+                <span class="badge rounded-pill @Model.Request.StatusBadgeClass">@Model.Request.StatusText</span>
+            </div>
+            <div class="card-body p-4">
+                <dl class="row mb-0 se-dl">
+                    <dt class="col-sm-3">Ambulance</dt>
+                    <dd class="col-sm-9">@Model.Assignment.VehicleNumber</dd>
+
+                    <dt class="col-sm-3">Paramedic</dt>
+                    <dd class="col-sm-9">@Model.Assignment.ParamedicName</dd>
+
+                    <dt class="col-sm-3">Assignment status</dt>
+                    <dd class="col-sm-9">
+                        <span class="badge rounded-pill @Model.Assignment.AssignmentStatusBadgeClass">
+                            @Model.Assignment.AssignmentStatusText
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-3">Priority</dt>
+                    <dd class="col-sm-9">
+                        <span class="badge rounded-pill @Model.Request.PriorityBadgeClass">
+                            @Model.Request.PriorityText
+                        </span>
+                    </dd>
+
+                    <dt class="col-sm-3">Description</dt>
+                    <dd class="col-sm-9">
+                        @(string.IsNullOrWhiteSpace(Model.Request.Description)
+                            ? "-"
+                            : Model.Request.Description)
+                    </dd>
+
+                    <dt class="col-sm-3">Address</dt>
+                    <dd class="col-sm-9">
+                        @(string.IsNullOrWhiteSpace(Model.Request.AddressText)
+                            ? "-"
+                            : Model.Request.AddressText)
+                    </dd>
+
+                    <dt class="col-sm-3">Location</dt>
+                    <dd class="col-sm-9">
+                        @if (Model.Request.HasLocation)
+                        {
+                            <span>@Model.Request.Latitude, @Model.Request.Longitude</span>
+                            <a class="ms-2" href="@Model.Request.MapUrl" target="_blank" rel="noopener">
+                                Open map
+                            </a>
+                        }
+                        else
+                        {
+                            <span>No GPS coordinates were provided.</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-3">Request created</dt>
+                    <dd class="col-sm-9">@Model.Request.CreatedAt.ToLocalTime().ToString("g")</dd>
+
+                    <dt class="col-sm-3">Assigned at</dt>
+                    <dd class="col-sm-9">@Model.Assignment.AssignedAt.ToLocalTime().ToString("g")</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head"><span class="se-head-icon se-soft-primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="fw-semibold">Status history</span></div>
+            <div class="card-body p-2">
+                @if (Model.Request.StatusHistory.Count == 0)
+                {
+                    <p class="text-muted text-center py-4 mb-0">No status history is available.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table align-middle se-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Changed at</th>
+                                    <th scope="col">Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var history in Model.Request.StatusHistory)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="badge rounded-pill @history.StatusBadgeClass">
+                                                @history.StatusText
+                                            </span>
+                                        </td>
+                                        <td>@history.ChangedAt.ToLocalTime().ToString("g")</td>
+                                        <td>@(string.IsNullOrWhiteSpace(history.Notes) ? "-" : history.Notes)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head"><span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg></span><span class="fw-semibold">Hospital assignment</span></div>
+            <div class="card-body p-2">
+                @if (Model.Request.HospitalAssignments.Count == 0)
+                {
+                    <p class="text-muted text-center py-4 mb-0">No hospital assignment is available.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table align-middle se-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Hospital</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">Assigned</th>
+                                    <th scope="col">Responded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var hospital in Model.Request.HospitalAssignments)
+                                {
+                                    <tr>
+                                        <td>@hospital.HospitalName</td>
+                                        <td>
+                                            <span class="badge rounded-pill @hospital.StatusBadgeClass">
+                                                @hospital.StatusText
+                                            </span>
+                                        </td>
+                                        <td>@hospital.AssignedAt.ToLocalTime().ToString("g")</td>
+                                        <td>
+                                            @(hospital.RespondedAt is null
+                                                ? "-"
+                                                : hospital.RespondedAt.Value.ToLocalTime().ToString("g"))
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><span class="fw-semibold">Update emergency status</span></div>
+            <div class="card-body p-4">
+                @if (Model.CanUpdateStatus)
+                {
+                    <p class="small text-muted">
+                        Current status:
+                        <span class="badge rounded-pill @Model.Request.StatusBadgeClass">@Model.Request.StatusText</span>
+                    </p>
+
+                    <form asp-action="UpdateStatus" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="AssignmentId"
+                               value="@Model.UpdateStatus.AssignmentId" />
+                        <input type="hidden" name="EmergencyRequestId"
+                               value="@Model.UpdateStatus.EmergencyRequestId" />
+                        <input type="hidden" name="CurrentStatus"
+                               value="@Model.UpdateStatus.CurrentStatus" />
+
+                        <div class="mb-3">
+                            <label for="NewStatus" class="form-label">Next status</label>
+                            <select id="NewStatus" name="NewStatus" class="form-select">
+                                <option value="">-- Select the next status --</option>
+                                @foreach (var option in Model.UpdateStatus.AllowedStatuses)
+                                {
+                                    <option value="@option.Value"
+                                            selected="@(option.Selected ? "selected" : null)">
+                                        @option.Text
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <button type="submit" class="btn btn-danger se-btn w-100"
+                                onclick="return confirm('Update the emergency request status?');">
+                            Update status
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">
+                        No status change is currently allowed for this assignment.
+                    </p>
+                }
+            </div>
+        </div>
+
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head"><span class="se-head-icon se-soft-primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="fw-semibold">Patient medical information</span></div>
+            <div class="card-body p-4">
+                @if (Model.MedicalSummary.HasProfile)
+                {
+                    <dl class="row mb-2 small">
+                        <dt class="col-5">Blood type</dt>
+                        <dd class="col-7">
+                            @(string.IsNullOrWhiteSpace(Model.MedicalSummary.BloodType)
+                                ? "-"
+                                : Model.MedicalSummary.BloodType)
+                        </dd>
+
+                        <dt class="col-5">Conditions</dt>
+                        <dd class="col-7">
+                            @(string.IsNullOrWhiteSpace(Model.MedicalSummary.PrimaryConditions)
+                                ? "-"
+                                : Model.MedicalSummary.PrimaryConditions)
+                        </dd>
+                    </dl>
+                }
+                else
+                {
+                    <p class="text-muted small">
+                        No medical profile is on file for this patient.
+                    </p>
+                }
+
+                <a asp-action="MedicalInformation" asp-route-assignmentId="@Model.Assignment.AssignmentId"
+                   class="btn btn-outline-danger btn-sm">
+                    View full medical information
+                </a>
+            </div>
+        </div>
+
+        @if (Model.CanTrackLocation)
+        {
+            <div class="card se-card border-0 mb-4 se-fade" id="trackingPanel"
+                 data-update-url="@Url.Action("UpdateLocation", "Paramedic")"
+                 data-interval="@Model.LocationUpdateIntervalSeconds"
+                 data-assignment-id="@Model.Assignment.AssignmentId">
+                <div class="se-panel-head"><span class="se-head-icon se-soft-warning"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span class="fw-semibold">Ambulance location</span></div>
+                <div class="card-body p-4">
+                    @Html.AntiForgeryToken()
+
+                    <p class="small text-muted">
+                        Your browser location is sent as the ambulance position every
+                        @Model.LocationUpdateIntervalSeconds seconds while this assignment is active.
+                    </p>
+
+                    <div class="d-flex gap-2 mb-2">
+                        <button type="button" class="btn btn-success btn-sm"
+                                id="startTrackingButton">
+                            Start tracking
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                id="stopTrackingButton" disabled>
+                            Stop
+                        </button>
+                    </div>
+
+                    <div id="trackingStatus" class="small text-muted">
+                        Tracking is stopped.
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-secondary">
+                Ambulance location tracking is available only while the assignment is active.
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var panel = document.getElementById('trackingPanel');
+            if (!panel) {
+                return;
+            }
+
+            var startButton = document.getElementById('startTrackingButton');
+            var stopButton = document.getElementById('stopTrackingButton');
+            var status = document.getElementById('trackingStatus');
+
+            var intervalSeconds = parseInt(panel.getAttribute('data-interval'), 10);
+            if (!intervalSeconds || intervalSeconds < 5) {
+                intervalSeconds = 15;
+            }
+
+            var assignmentId = parseInt(panel.getAttribute('data-assignment-id'), 10);
+            var updateUrl = panel.getAttribute('data-update-url');
+
+            var tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+
+            var timer = null;
+            var sending = false;
+
+            function setStatus(text, isError) {
+                status.textContent = text;
+                status.className = 'small ' + (isError ? 'text-danger' : 'text-muted');
+            }
+
+            function stopTracking(message) {
+                if (timer !== null) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+
+                startButton.disabled = false;
+                stopButton.disabled = true;
+
+                if (message) {
+                    setStatus(message, false);
+                }
+            }
+
+            function sendPosition() {
+                if (sending) {
+                    return;
+                }
+
+                if (!window.isSecureContext) {
+                    setStatus('Location is only available over HTTPS or on localhost.', true);
+                    stopTracking();
+                    return;
+                }
+
+                if (!navigator.geolocation) {
+                    setStatus('This browser does not support location.', true);
+                    stopTracking();
+                    return;
+                }
+
+                sending = true;
+
+                navigator.geolocation.getCurrentPosition(
+                    function (position) {
+                        fetch(updateUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': token
+                            },
+                            body: JSON.stringify({
+                                assignmentId: assignmentId,
+                                latitude: position.coords.latitude,
+                                longitude: position.coords.longitude
+                            })
+                        }).then(function (response) {
+                            return response.json()
+                                .catch(function () { return null; })
+                                .then(function (data) {
+                                    if (!response.ok || !data || !data.success) {
+                                        setStatus(
+                                            (data && data.message) ||
+                                                'Could not update the ambulance location.',
+                                            true);
+                                        return;
+                                    }
+
+                                    setStatus(
+                                        'Last update: ' + new Date().toLocaleTimeString(),
+                                        false);
+                                });
+                        }).catch(function () {
+                            setStatus('Could not reach the server.', true);
+                        }).then(function () {
+                            sending = false;
+                        });
+                    },
+                    function (failure) {
+                        sending = false;
+
+                        if (failure.code === failure.PERMISSION_DENIED) {
+                            stopTracking('Location permission was denied. Tracking stopped.');
+                            setStatus('Location permission was denied. Tracking stopped.', true);
+                            return;
+                        }
+
+                        var text = 'Could not read the GPS location.';
+                        if (failure.code === failure.POSITION_UNAVAILABLE) {
+                            text = 'GPS location is not available.';
+                        } else if (failure.code === failure.TIMEOUT) {
+                            text = 'The GPS request timed out.';
+                        }
+
+                        setStatus(text, true);
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    });
+            }
+
+            startButton.addEventListener('click', function () {
+                if (timer !== null) {
+                    return;
+                }
+
+                startButton.disabled = true;
+                stopButton.disabled = false;
+                setStatus('Starting tracking...', false);
+
+                sendPosition();
+                timer = setInterval(sendPosition, intervalSeconds * 1000);
+            });
+
+            stopButton.addEventListener('click', function () {
+                stopTracking('Tracking stopped.');
+            });
+
+            window.addEventListener('beforeunload', function () {
+                if (timer !== null) {
+                    clearInterval(timer);
+                }
+            });
+        })();
+    </script>
+}

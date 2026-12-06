@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.Patients.DTOs;
 using SmartEmergency.Application.Patients.Interfaces;
+using SmartEmergency.Application.EmergencyRequests.Interfaces;
 using SmartEmergency.Domain.Common;
 
 namespace SmartEmergency.API.Controllers;
@@ -22,9 +23,44 @@ public class MedicalProfileController : PatientApiControllerBase
     private static readonly string[] MedicationEditRoles = { Roles.Doctor, Roles.Admin };
 
     private readonly IMedicalProfileService _profiles;
+    private readonly IEmergencyCoordinationService _coordination;
 
-    public MedicalProfileController(IPatientService patients, IMedicalProfileService profiles) : base(patients)
-        => _profiles = profiles;
+    public MedicalProfileController(
+        IPatientService patients,
+        IMedicalProfileService profiles,
+        IEmergencyCoordinationService coordination) : base(patients)
+    {
+        _profiles = profiles;
+        _coordination = coordination;
+    }
+
+    private async Task<ActionResult?> CheckMedicalReadAccessAsync(
+        int patientId,
+        CancellationToken ct)
+    {
+        var accessResult = await CheckAccessAsync(
+            patientId,
+            MedicalReadRoles,
+            allowPatient: true,
+            ct);
+
+        if (accessResult is not null)
+            return accessResult;
+
+        if (User.IsInRole(Roles.Paramedic))
+        {
+            var hasActiveAssignment =
+                await _coordination.HasActiveParamedicAssignmentForPatientAsync(
+                    patientId,
+                    CurrentUserId,
+                    ct);
+
+            if (!hasActiveAssignment)
+                return Forbid();
+        }
+
+        return null;
+    }
 
     [HttpGet("medical-profile")]
     [EndpointSummary("Get medical profile")]
@@ -33,7 +69,7 @@ public class MedicalProfileController : PatientApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MedicalProfileDto>> GetProfile(int patientId, CancellationToken ct)
     {
-        var denied = await CheckAccessAsync(patientId, MedicalReadRoles, allowPatient: true, ct);
+        var denied = await CheckMedicalReadAccessAsync(patientId, ct);
         if (denied is not null) return denied;
 
         var profile = await _profiles.GetAsync(patientId, ct);
@@ -68,7 +104,7 @@ public class MedicalProfileController : PatientApiControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<PatientChronicDiseaseDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult> GetChronicDiseases(int patientId, CancellationToken ct)
     {
-        var denied = await CheckAccessAsync(patientId, MedicalReadRoles, allowPatient: true, ct);
+        var denied = await CheckMedicalReadAccessAsync(patientId, ct);
         if (denied is not null) return denied;
 
         return Ok(await _profiles.GetChronicDiseasesAsync(patientId, ct));
@@ -118,7 +154,7 @@ public class MedicalProfileController : PatientApiControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<PatientAllergyDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult> GetAllergies(int patientId, CancellationToken ct)
     {
-        var denied = await CheckAccessAsync(patientId, MedicalReadRoles, allowPatient: true, ct);
+        var denied = await CheckMedicalReadAccessAsync(patientId, ct);
         if (denied is not null) return denied;
 
         return Ok(await _profiles.GetAllergiesAsync(patientId, ct));
@@ -168,7 +204,7 @@ public class MedicalProfileController : PatientApiControllerBase
     [ProducesResponseType(typeof(IReadOnlyList<PatientMedicationDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult> GetMedications(int patientId, CancellationToken ct)
     {
-        var denied = await CheckAccessAsync(patientId, MedicalReadRoles, allowPatient: true, ct);
+        var denied = await CheckMedicalReadAccessAsync(patientId, ct);
         if (denied is not null) return denied;
 
         return Ok(await _profiles.GetMedicationsAsync(patientId, ct));

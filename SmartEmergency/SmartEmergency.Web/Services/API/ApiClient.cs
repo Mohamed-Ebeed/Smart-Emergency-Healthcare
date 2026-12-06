@@ -1,6 +1,8 @@
 ﻿
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SmartEmergency.Web.Services.Api
 {
@@ -140,7 +142,6 @@ namespace SmartEmergency.Web.Services.Api
             response.EnsureSuccessStatusCode();
         }
 
-        // Shared JWT helper
         private static void AddAuthorizationHeader(
             HttpRequestMessage request,
             string? accessToken)
@@ -153,7 +154,6 @@ namespace SmartEmergency.Web.Services.Api
             }
         }
 
-        // POST - No response body
         public async Task PostNoContentAsync<TRequest>(
             string endpoint,
             TRequest data,
@@ -174,7 +174,6 @@ namespace SmartEmergency.Web.Services.Api
             response.EnsureSuccessStatusCode();
         }
 
-        // PUT - No response body
         public async Task PutNoContentAsync<TRequest>(
             string endpoint,
             TRequest data,
@@ -194,5 +193,6 @@ namespace SmartEmergency.Web.Services.Api
 
             response.EnsureSuccessStatusCode();
         }
+
     }
 }

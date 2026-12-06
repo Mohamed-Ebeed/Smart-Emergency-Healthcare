@@ -1,0 +1,189 @@
+@using SmartEmergency.Web.ViewModels.Paramedic
+@model ParamedicMedicalInformationViewModel
+@{
+    ViewData["Title"] = "Patient medical information";
+}
+
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Paramedic</div>
+        <h1 class="h2 fw-bold mb-1">Patient medical information</h1>
+        <p class="text-muted mb-0">
+            Patient #@Model.PatientId - emergency request #@Model.EmergencyRequestId (read-only)
+        </p>
+    </div>
+    <a asp-action="AssignmentDetails" asp-route-assignmentId="@Model.AssignmentId"
+       class="btn btn-outline-secondary">Back to assignment</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-warning">@Model.ErrorMessage</div>
+}
+
+@if (!Model.HasProfile)
+{
+    <div class="alert alert-warning">
+        This patient has no medical profile on file.
+    </div>
+}
+else if (Model.Profile is not null)
+{
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="fw-semibold">Medical profile</span></div>
+        <div class="card-body p-4">
+            <dl class="row mb-0 se-dl">
+                <dt class="col-sm-3">Blood type</dt>
+                <dd class="col-sm-9">
+                    @(string.IsNullOrWhiteSpace(Model.Profile.BloodType) ? "-" : Model.Profile.BloodType)
+                </dd>
+
+                <dt class="col-sm-3">Primary conditions</dt>
+                <dd class="col-sm-9">
+                    @(string.IsNullOrWhiteSpace(Model.Profile.PrimaryConditions)
+                        ? "-"
+                        : Model.Profile.PrimaryConditions)
+                </dd>
+
+                <dt class="col-sm-3">Current notes</dt>
+                <dd class="col-sm-9">
+                    @(string.IsNullOrWhiteSpace(Model.Profile.CurrentNotes)
+                        ? "-"
+                        : Model.Profile.CurrentNotes)
+                </dd>
+
+                <dt class="col-sm-3">Last updated</dt>
+                <dd class="col-sm-9">@Model.Profile.LastUpdatedAt.ToLocalTime().ToString("g")</dd>
+            </dl>
+        </div>
+    </div>
+}
+
+<div class="card se-card border-0 mb-4 se-fade">
+    <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 10.4 8.8 10.4s8.8-5 8.8-10.4z"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg></span><span class="fw-semibold">Chronic diseases</span></div>
+    <div class="card-body p-2">
+        @if (Model.ChronicDiseases.Count == 0)
+        {
+            <p class="text-muted text-center py-4 mb-0">No chronic diseases are recorded.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle se-table mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Diagnosed</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.ChronicDiseases)
+                        {
+                            <tr>
+                                <td>@item.Name</td>
+                                <td>@(item.DiagnosedAt?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Notes) ? "-" : item.Notes)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card se-card border-0 mb-4 se-fade">
+    <div class="se-panel-head"><span class="se-head-icon se-soft-warning"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span><span class="fw-semibold">Allergies</span></div>
+    <div class="card-body p-2">
+        @if (Model.Allergies.Count == 0)
+        {
+            <p class="text-muted text-center py-4 mb-0">No allergies are recorded.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle se-table mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Severity</th>
+                            <th scope="col">Reaction</th>
+                            <th scope="col">Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Allergies)
+                        {
+                            <tr>
+                                <td>@item.Name</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Severity) ? "-" : item.Severity)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Reaction) ? "-" : item.Reaction)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card se-card border-0 mb-4 se-fade">
+    <div class="se-panel-head"><span class="se-head-icon se-soft-primary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7z"/><path d="m8.5 8.5 7 7"/></svg></span><span class="fw-semibold">Medications</span></div>
+    <div class="card-body p-2">
+        @if (Model.Medications.Count == 0)
+        {
+            <p class="text-muted text-center py-4 mb-0">No medications are recorded.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle se-table mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Dosage</th>
+                            <th scope="col">Frequency</th>
+                            <th scope="col">Start</th>
+                            <th scope="col">End</th>
+                            <th scope="col">Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Medications)
+                        {
+                            <tr>
+                                <td>@item.Name</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Dosage) ? "-" : item.Dosage)</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Frequency) ? "-" : item.Frequency)</td>
+                                <td>@(item.StartDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                <td>@(item.EndDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                <td>@(string.IsNullOrWhiteSpace(item.Description) ? "-" : item.Description)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card se-card border-0 mb-4 se-fade">
+    <div class="se-panel-head"><span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span><span class="fw-semibold">Emergency contacts</span></div>
+    <div class="card-body p-4">
+        @if (Model.CanViewEmergencyContacts)
+        {
+            <p class="mb-0">Emergency contacts are available on this page.</p>
+        }
+        else
+        {
+            <p class="text-muted mb-0">
+                Emergency contacts are not shown to paramedics by the API (Admin access only).
+                Contact the hospital or the operator if you need to reach the patient's family.
+            </p>
+        }
+    </div>
+</div>
