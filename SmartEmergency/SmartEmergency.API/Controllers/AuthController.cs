@@ -64,6 +64,16 @@ namespace SmartEmergency.API.Controllers
             return Ok(result.User);
         }
 
+        // Admin gets all system users
+        [HttpGet("users")]
+        [Authorize(Roles = Roles.Admin)]
+        public async Task<IActionResult> GetUsers()
+        {
+            var users = await _authService.GetUsersAsync();
+
+            return Ok(users);
+        }
+
         // Info of the logged in user (from the token)
         [HttpGet("me")]
         [Authorize]
