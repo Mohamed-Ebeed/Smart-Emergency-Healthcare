@@ -1,8 +1,174 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Home";
+    ViewData["BodyClass"] = "se-auth-page";
+
+    // where the "My Dashboard" button goes for each role
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var (dashController, dashAction) =
+        User.IsInRole("Admin") ? ("Admin", "Index") :
+        User.IsInRole("Operator") ? ("Operator", "Requests") :
+        User.IsInRole("HospitalStaff") ? ("Hospital", "Index") :
+        User.IsInRole("Paramedic") ? ("Paramedic", "Index") :
+        ("Patient", "Index");
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+@* ===== Hero ===== *@
+<section class="row align-items-center g-4 g-lg-5 py-lg-5">
+    <div class="col-lg-6 se-fade">
+        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-2 mb-3">Emergency &amp; Healthcare Platform</span>
+        <h1 class="display-4 fw-bold lh-sm">Fast help when <span class="se-underline">every minute</span> counts</h1>
+        <p class="lead text-muted mt-3">Smart Emergency connects patients, operators, ambulances and hospitals in one place, so help arrives faster.</p>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            @if (!signedIn)
+            {
+                <a class="btn btn-danger btn-lg se-btn px-4" asp-controller="Account" asp-action="Register">Get Started</a>
+                <a class="btn btn-outline-secondary btn-lg px-4" asp-controller="Account" asp-action="Login">Login</a>
+            }
+            else
+            {
+                @if (User.IsInRole("Patient"))
+                {
+                    <a class="btn btn-danger btn-lg se-btn px-4" asp-controller="EmergencyRequest" asp-action="Create">Request Emergency</a>
+                }
+                <a class="btn btn-outline-secondary btn-lg px-4" asp-controller="@dashController" asp-action="@dashAction">My Dashboard</a>
+            }
+        </div>
+
+        <div class="d-flex align-items-center gap-2 mt-4 text-muted small">
+            <span class="se-dot"></span> No internet? Call the emergency line <strong class="text-dark">123</strong>
+        </div>
+    </div>
+
+    <div class="col-lg-6 se-fade" style="animation-delay:.15s">
+        <div class="se-hero-visual">
+            <div class="card se-card border-0 p-4 se-track-card">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <span class="se-tile-icon se-grad-danger"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg></span>
+                    <div>
+                        <div class="fw-bold">Emergency request</div>
+                        <div class="small text-muted">How the patient follows the case</div>
+                    </div>
+                </div>
+                <ul class="se-track list-unstyled mb-0">
+                    <li class="done"><span></span>Request sent</li>
+                    <li class="done"><span></span>Ambulance assigned</li>
+                    <li class="done"><span></span>On the way</li>
+                    <li class=""><span></span>Hospital ready</li>
+                </ul>
+            </div>
+            <div class="se-float-card se-card d-none d-md-flex">
+                <span class="se-tile-icon se-grad-success"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg></span>
+                <div>
+                    <div class="fw-semibold small">Hospital notified</div>
+                    <div class="text-muted small">Bed ready before arrival</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@* ===== Features ===== *@
+<section class="py-5">
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">What can you do?</h2>
+        <p class="text-muted">Everything you need in an emergency, in one platform.</p>
+    </div>
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="card se-card se-hover border-0 h-100 se-fade" style="animation-delay:0.05s">
+                <div class="card-body p-4">
+                    <div class="se-tile-icon se-grad-danger mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></div>
+                    <h5 class="fw-semibold">Fast emergency request</h5>
+                    <p class="text-muted small mb-0">Send your location and case in a few clicks, the operator gets it right away.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card se-card se-hover border-0 h-100 se-fade" style="animation-delay:0.11s">
+                <div class="card-body p-4">
+                    <div class="se-tile-icon se-grad-warning mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg></div>
+                    <h5 class="fw-semibold">Live ambulance tracking</h5>
+                    <p class="text-muted small mb-0">Follow the ambulance on its way and know when it will arrive.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card se-card se-hover border-0 h-100 se-fade" style="animation-delay:0.17s">
+                <div class="card-body p-4">
+                    <div class="se-tile-icon se-grad-success mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg></div>
+                    <h5 class="fw-semibold">Hospital coordination</h5>
+                    <p class="text-muted small mb-0">Hospitals see free beds and accept the case before the patient arrives.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="card se-card se-hover border-0 h-100 se-fade" style="animation-delay:0.23s">
+                <div class="card-body p-4">
+                    <div class="se-tile-icon se-grad-primary mb-3"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 10.4 8.8 10.4s8.8-5 8.8-10.4z"/><path d="M7 12h3l1.5-3 2 6 1.5-3h2"/></svg></div>
+                    <h5 class="fw-semibold">Medical profile</h5>
+                    <p class="text-muted small mb-0">Blood type, allergies and chronic diseases ready for the doctors.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@* ===== How it works ===== *@
+<section class="py-5">
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">How it works</h2>
+        <p class="text-muted">Three simple steps.</p>
+    </div>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="se-step h-100">
+                <span class="se-step-num">1</span>
+                <h5 class="fw-semibold mt-3">Create your account</h5>
+                <p class="text-muted small mb-0">Register as a patient and fill your medical profile once.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="se-step h-100">
+                <span class="se-step-num">2</span>
+                <h5 class="fw-semibold mt-3">Request help</h5>
+                <p class="text-muted small mb-0">Press Request Emergency, the operator assigns the nearest ambulance.</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="se-step h-100">
+                <span class="se-step-num">3</span>
+                <h5 class="fw-semibold mt-3">Get to the hospital</h5>
+                <p class="text-muted small mb-0">Track the ambulance while the hospital gets ready for you.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+@* ===== Who uses it ===== *@
+<section class="py-4 text-center">
+    <h2 class="h5 fw-bold text-muted text-uppercase mb-3">Built for every role</h2>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+            <span class="se-role-chip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg> Patient</span>
+            <span class="se-role-chip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg> Operator</span>
+            <span class="se-role-chip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg> Hospital Staff</span>
+            <span class="se-role-chip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg> Paramedic</span>
+            <span class="se-role-chip"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg> Admin</span>
+    </div>
+</section>
+
+@* ===== Call to action ===== *@
+@if (!signedIn)
+{
+    <section class="se-cta rounded-4 p-4 p-lg-5 my-5 text-white">
+        <div class="row align-items-center g-3 position-relative">
+            <div class="col-lg-8">
+                <h2 class="fw-bold mb-1">Be ready before you need it</h2>
+                <p class="mb-0 opacity-75">Create your account now and add your medical info, it takes 2 minutes.</p>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                <a class="btn btn-light btn-lg text-danger fw-semibold px-4" asp-controller="Account" asp-action="Register">Create Account</a>
+            </div>
+        </div>
+    </section>
+}
