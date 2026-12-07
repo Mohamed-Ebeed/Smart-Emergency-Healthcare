@@ -132,6 +132,13 @@ public class AmbulanceOptionViewModel
     public string VehicleNumber { get; set; } = string.Empty;
 }
 
+public class ParamedicOptionViewModel
+{
+    public int ParamedicId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? PhoneNumber { get; set; }
+}
+
 public class AssignAmbulanceViewModel
 {
     public long RequestId { get; set; }
@@ -145,4 +152,5 @@ public class AssignAmbulanceViewModel
     public int ParamedicId { get; set; }
 
     public List<AmbulanceOptionViewModel> AvailableAmbulances { get; set; } = new();
+    public List<ParamedicOptionViewModel> AvailableParamedics { get; set; } = new();
 }

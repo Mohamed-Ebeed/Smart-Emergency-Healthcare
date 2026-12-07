@@ -43,19 +43,22 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label" for="ParamedicId">Paramedic id</label>
-                <div class="input-group se-input">
-                <span class="input-group-text"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></span>
-                <input type="number" min="1" class="form-control" id="ParamedicId" name="ParamedicId"
-                       value="@(Model.ParamedicId > 0 ? Model.ParamedicId.ToString() : "")" required />
-                </div>
-                <div class="form-text">
-                    The API does not provide a list of the hospital's paramedics yet, so enter the paramedic's id.
-                </div>
+                <label class="form-label" for="ParamedicId">Available paramedic</label>
+                <select class="form-select" id="ParamedicId" name="ParamedicId" required>
+                    <option value="">Choose a paramedic...</option>
+                    @foreach (var p in Model.AvailableParamedics)
+                    {
+                        <option value="@p.ParamedicId" selected="@(Model.ParamedicId == p.ParamedicId)">@p.FullName (ID: @p.ParamedicId)@(string.IsNullOrWhiteSpace(p.PhoneNumber) ? "" : $" - {p.PhoneNumber}")</option>
+                    }
+                </select>
+                @if (Model.AvailableParamedics.Count == 0)
+                {
+                    <div class="form-text text-warning">No active and available paramedics are registered at this hospital.</div>
+                }
             </div>
 
             <div class="d-flex flex-wrap gap-2 mt-4">
-                <button type="submit" class="btn btn-danger se-btn px-4" data-loading-text="Assigning..." disabled="@(Model.AvailableAmbulances.Count == 0)">Assign</button>
+                <button type="submit" class="btn btn-danger se-btn px-4" data-loading-text="Assigning..." disabled="@(Model.AvailableAmbulances.Count == 0 || Model.AvailableParamedics.Count == 0)">Assign</button>
                 <a class="btn btn-outline-secondary" asp-action="AssignmentDetails" asp-route-requestId="@Model.RequestId">Cancel</a>
             </div>
         </form>

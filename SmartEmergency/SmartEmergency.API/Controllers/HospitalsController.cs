@@ -182,6 +182,26 @@ public class HospitalsController : ControllerBase
         return Ok(beds);
     }
 
+    [HttpGet("{hospitalId:int}/paramedics")]
+    [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
+    [ProducesResponseType(typeof(List<ParamedicProfileDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<List<ParamedicProfileDto>>> GetParamedics(
+        int hospitalId,
+        [FromQuery] bool availableOnly = true,
+        CancellationToken ct = default)
+    {
+        await GetHospitalOrThrowAsync(hospitalId, ct);
+        await EnsureCanAccessHospitalAsync(hospitalId, ct);
+
+        var paramedics = await _staff.GetParamedicsByHospitalAsync(hospitalId, ct);
+        if (availableOnly)
+            paramedics = paramedics.Where(p => p.IsActive && p.IsAvailable).ToList();
+
+        return Ok(paramedics);
+    }
+
     private async Task EnsureCanAccessHospitalAsync(
         int hospitalId,
         CancellationToken ct)

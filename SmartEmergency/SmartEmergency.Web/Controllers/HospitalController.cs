@@ -17,8 +17,7 @@ namespace SmartEmergency.Web.Controllers;
 /// Operator sends request to hospital -> staff ACCEPTS / REJECTS -> only after acceptance staff assigns
 /// an ambulance + paramedic. Only verified API endpoints are used.
 ///
-/// The incoming assignments list is scoped to the authenticated hospital.
-/// The paramedic selector still uses an ID because no hospital-paramedic API endpoint is exposed yet.
+/// The incoming assignments list and available paramedics are scoped to the authenticated hospital.
 /// </summary>
 [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
 public class HospitalController : Controller
@@ -246,7 +245,9 @@ public class HospitalController : Controller
 
         var ambulances = await GetAsync<List<AmbulanceDto>>(
             $"api/ambulances?hospitalId={accepted.HospitalId}&availableOnly=true", ct) ?? new();
+        var paramedics = await GetAsync<List<ParamedicProfileDto>>(
+            $"api/hospitals/{accepted.HospitalId}/paramedics?availableOnly=true", ct) ?? new();
 
-        return HospitalMapper.ToAssignAmbulance(requestId, accepted, ambulances);
+        return HospitalMapper.ToAssignAmbulance(requestId, accepted, ambulances, paramedics);
     }
 }

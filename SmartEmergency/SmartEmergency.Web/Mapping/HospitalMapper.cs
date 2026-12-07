@@ -72,13 +72,22 @@ public static class HospitalMapper
     public static AssignAmbulanceViewModel ToAssignAmbulance(
         long requestId,
         HospitalAssignmentDto acceptedAssignment,
-        IEnumerable<AmbulanceDto> availableAmbulances) => new()
+        IEnumerable<AmbulanceDto> availableAmbulances,
+        IEnumerable<ParamedicProfileDto> availableParamedics) => new()
     {
         RequestId = requestId,
         HospitalId = acceptedAssignment.HospitalId,
         HospitalName = acceptedAssignment.HospitalName,
         AvailableAmbulances = availableAmbulances
             .Select(a => new AmbulanceOptionViewModel { AmbulanceId = a.AmbulanceId, VehicleNumber = a.VehicleNumber })
+            .ToList(),
+        AvailableParamedics = availableParamedics
+            .Select(p => new ParamedicOptionViewModel
+            {
+                ParamedicId = p.ParamedicId,
+                FullName = p.FullName,
+                PhoneNumber = p.PhoneNumber
+            })
             .ToList()
     };
 
