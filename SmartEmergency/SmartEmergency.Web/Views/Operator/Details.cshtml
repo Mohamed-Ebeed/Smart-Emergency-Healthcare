@@ -1,5 +1,6 @@
 @using SmartEmergency.Application.EmergencyRequests.DTOs
 @using SmartEmergency.Domain.Enums
+@using SmartEmergency.Web.ViewModels.Operator
 @model EmergencyRequestDto
 @{
     ViewData["Title"] = $"Request #{Model.EmergencyRequestId}";
@@ -66,6 +67,35 @@
         </div>
         <div class="card se-card border-0 mb-3">
             <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-2">AI-assisted triage</h2>
+                <p class="small text-muted">Generate advisory suggestions for emergency type, priority, and department. Only the description is sent after basic identifier filtering; do not include names, phone numbers, or addresses. A qualified staff member must review the suggestions. The request itself will not be changed.</p>
+                <form asp-action="AnalyzeWithAi" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                    <button type="submit" class="btn btn-outline-primary w-100">Analyze with Gemini AI</button>
+                </form>
+                @if (ViewBag.AiTriageResult is AiTriageViewModel ai)
+                {
+                    <hr />
+                    @if (ai.Available)
+                    {
+                        <div class="small text-muted mb-2">AI suggestions — pending human review</div>
+                        <div class="mb-2"><span class="text-muted">Emergency type:</span> <strong>@(ai.SuggestedEmergencyType ?? "No match suggested")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Priority:</span> <strong>@(ai.SuggestedPriority?.ToString() ?? "Not available")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Department:</span> <strong>@(ai.SuggestedDepartment ?? "No match suggested")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Confidence:</span> <strong>@(ai.ConfidenceScore.HasValue ? ai.ConfidenceScore.Value.ToString("P0") : "Not available")</strong></div>
+                        <p class="small mb-2">@ai.ReasoningSummary</p>
+                    }
+                    <p class="small text-muted mb-0">@ai.Message</p>
+                }
+                else if (ViewBag.AiTriageMessage is string aiMessage)
+                {
+                    <p class="small text-warning mt-3 mb-0">@aiMessage</p>
+                }
+            </div>
+        </div>
+        <div class="card se-card border-0 mb-3">
+            <div class="card-body p-4">
                 <h2 class="h5 fw-bold">Hospital coordination</h2>
                 @foreach (var assignment in hospitalAssignments.Where(a => a.AssignmentStatus is AssignmentStatus.Pending or AssignmentStatus.Accepted))
                 {
@@ -81,7 +111,7 @@
                         </form>
                     </div>
                 }
-                @if (Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Submitted)
+                @if (Model.CurrentStatus == RequestStatus.Submitted)
                 {
                     <p class="small text-muted">Review the submitted emergency request and confirm it before contacting a hospital.</p>
                     <form asp-action="ChangeStatus" method="post">
@@ -91,8 +121,8 @@
                         <button type="submit" class="btn btn-success w-100">Confirm request</button>
                     </form>
                 }
-                else if (Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Confirmed ||
-                         Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.SentToHospital)
+                else if (Model.CurrentStatus == RequestStatus.Confirmed ||
+                         Model.CurrentStatus == RequestStatus.SentToHospital)
                 {
                     <p class="small text-muted">Ask the API to select and contact the next suitable hospital based on the request and current availability.</p>
                     <form asp-action="SendToNextHospital" method="post">

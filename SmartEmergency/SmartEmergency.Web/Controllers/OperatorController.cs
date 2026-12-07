@@ -8,6 +8,7 @@ using SmartEmergency.Application.Hospitals.DTOs;
 using SmartEmergency.Domain.Common;
 using SmartEmergency.Domain.Enums;
 using SmartEmergency.Web.Services.Api;
+using SmartEmergency.Web.ViewModels.Operator;
 
 namespace SmartEmergency.Web.Controllers;
 
@@ -85,6 +86,19 @@ public class OperatorController : Controller
             ViewBag.AmbulanceAssignments = ambulanceAssignments ?? new List<AmbulanceAssignmentDto>();
             ViewBag.HospitalAssignments = hospitalAssignments ?? new List<HospitalAssignmentDto>();
 
+            var aiResultJson = TempData["AiTriageResult"] as string;
+            if (!string.IsNullOrWhiteSpace(aiResultJson))
+            {
+                try
+                {
+                    ViewBag.AiTriageResult = JsonSerializer.Deserialize<AiTriageViewModel>(aiResultJson);
+                }
+                catch (JsonException)
+                {
+                    ViewBag.AiTriageMessage = "The saved AI result could not be displayed. You can run the analysis again.";
+                }
+            }
+
             return View(request);
         }
         catch (HttpRequestException)
@@ -92,6 +106,35 @@ public class OperatorController : Controller
             TempData["ErrorMessage"] = "Could not load this emergency request.";
             return RedirectToAction(nameof(Requests));
         }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnalyzeWithAi(long requestId, CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            var result = await _apiClient.PostAsync<object, AiTriageViewModel>(
+                $"api/emergency-requests/{requestId}/ai-triage",
+                new { },
+                token,
+                ct);
+
+            if (result is null)
+                TempData["ErrorMessage"] = "The AI service returned an empty response.";
+            else
+                TempData["AiTriageResult"] = JsonSerializer.Serialize(result);
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "AI analysis could not be completed. Continue with normal operator review.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = requestId });
     }
 
     [HttpPost]

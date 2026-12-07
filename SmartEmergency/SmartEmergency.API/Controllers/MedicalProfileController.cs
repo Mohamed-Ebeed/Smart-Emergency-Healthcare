@@ -18,9 +18,9 @@ public class MedicalProfileController : PatientApiControllerBase
 {
     private static readonly string[] MedicalEditRoles = { Roles.Patient, Roles.Doctor, Roles.Admin };
 
-    private static readonly string[] ContactEditRoles = { Roles.Admin };
+    private static readonly string[] ContactEditRoles = { Roles.Patient, Roles.Admin };
 
-    private static readonly string[] MedicationEditRoles = { Roles.Doctor, Roles.Admin };
+    private static readonly string[] MedicationEditRoles = { Roles.Patient, Roles.Doctor, Roles.Admin };
 
     private readonly IMedicalProfileService _profiles;
     private readonly IEmergencyCoordinationService _coordination;

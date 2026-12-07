@@ -1,10 +1,10 @@
-
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.API.Extensions;
+using SmartEmergency.API.Services;
 using SmartEmergency.Application.Common.Models;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
 using SmartEmergency.Application.EmergencyRequests.Interfaces;
@@ -29,15 +29,18 @@ public class EmergencyRequestsController : ControllerBase
     private readonly IEmergencyRequestService _requests;
     private readonly IPatientService _patients;
     private readonly IEmergencyCoordinationService _coordination;
+    private readonly IAiTriageService _aiTriage;
 
     public EmergencyRequestsController(
         IEmergencyRequestService requests,
         IPatientService patients,
-        IEmergencyCoordinationService coordination)
+        IEmergencyCoordinationService coordination,
+        IAiTriageService aiTriage)
     {
         _requests = requests;
         _patients = patients;
         _coordination = coordination;
+        _aiTriage = aiTriage;
     }
 
     [HttpGet]
@@ -89,25 +92,18 @@ public class EmergencyRequestsController : ControllerBase
         CancellationToken ct)
     {
         await _coordination.EnsureCanViewRequestAsync(
-            requestId,
-            GetUserId(),
-            GetUserRole(),
-            ct);
+            requestId, GetUserId(), GetUserRole(), ct);
 
-        var request = await _requests.GetByIdAsync(requestId, ct);
-
-        return Ok(request);
+        return Ok(await _requests.GetByIdAsync(requestId, ct));
     }
 
     [HttpGet("mine")]
     [Authorize(Roles = Roles.Patient)]
     [ProducesResponseType(typeof(List<EmergencyRequestDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<List<EmergencyRequestDto>>> GetMine(
-        CancellationToken ct)
+    public async Task<ActionResult<List<EmergencyRequestDto>>> GetMine(CancellationToken ct)
     {
         var patient = await GetCurrentPatientAsync(ct);
-
         return Ok(await _requests.GetByPatientAsync(patient.PatientId, ct));
     }
 
@@ -115,8 +111,7 @@ public class EmergencyRequestsController : ControllerBase
     [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
     [ProducesResponseType(typeof(List<EmergencyRequestDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<EmergencyRequestDto>>> GetByPatient(
-        int patientId,
-        CancellationToken ct)
+        int patientId, CancellationToken ct)
         => Ok(await _requests.GetByPatientAsync(patientId, ct));
 
     [HttpPost("{requestId:long}/cancel")]
@@ -125,12 +120,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Cancel(
-        long requestId,
-        CancellationToken ct)
+    public async Task<IActionResult> Cancel(long requestId, CancellationToken ct)
     {
         await _requests.CancelAsync(requestId, GetUserId(), ct);
-
         return NoContent();
     }
 
@@ -142,35 +134,37 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<EmergencyRequestDto>> ChangeStatus(
-        long requestId,
-        [FromBody] ChangeStatusRequest body,
-        CancellationToken ct)
+        long requestId, [FromBody] ChangeStatusRequest body, CancellationToken ct)
     {
         var userId = GetUserId();
         var userRole = GetUserRole();
-
-        await _coordination.EnsureCanViewRequestAsync(
-            requestId,
-            userId,
-            userRole,
-            ct);
+        await _coordination.EnsureCanViewRequestAsync(requestId, userId, userRole, ct);
 
         var current = await _requests.GetByIdAsync(requestId, ct);
-
         var changed = await _requests.ChangeStatusAsync(
-            requestId,
-            body.NewStatus,
-            userId,
-            userRole,
-            ct);
+            requestId, body.NewStatus, userId, userRole, ct);
 
         if (!changed)
-        {
             throw new InvalidOperationException(
                 $"Cannot change status from {current.CurrentStatus} to {body.NewStatus}.");
-        }
 
         return Ok(await _requests.GetByIdAsync(requestId, ct));
+    }
+
+    [HttpPost("{requestId:long}/ai-triage")]
+    [Authorize(Roles = Roles.Operator + "," + Roles.Doctor + "," + Roles.Admin)]
+    [EndpointSummary("Generate an assistive AI triage suggestion")]
+    [EndpointDescription("Sends a privacy-filtered emergency description to Gemini. The result is advisory only and never changes the request or its priority.")]
+    [ProducesResponseType(typeof(AiTriageResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AiTriageResultDto>> AnalyzeWithAi(
+        long requestId, CancellationToken ct)
+    {
+        await _coordination.EnsureCanViewRequestAsync(
+            requestId, GetUserId(), GetUserRole(), ct);
+
+        return Ok(await _aiTriage.AnalyzeAsync(requestId, ct));
     }
 
     [HttpGet("{requestId:long}/status-history")]
@@ -181,15 +175,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<CaseStatusHistoryDto>>> GetStatusHistory(
-        long requestId,
-        CancellationToken ct)
-    {
-        return Ok(await _coordination.GetStatusHistoryAsync(
-            requestId,
-            GetUserId(),
-            GetUserRole(),
-            ct));
-    }
+        long requestId, CancellationToken ct)
+        => Ok(await _coordination.GetStatusHistoryAsync(
+            requestId, GetUserId(), GetUserRole(), ct));
 
     [HttpPost("{requestId:long}/hospital-assignments")]
     [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
@@ -200,11 +188,8 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<HospitalAssignmentDto>> SendToHospital(
-        long requestId,
-        [FromBody] SendToHospitalDto body,
-        CancellationToken ct)
-        => Ok(await _coordination.SendToHospitalAsync(
-            requestId, body, GetUserId(), ct));
+        long requestId, [FromBody] SendToHospitalDto body, CancellationToken ct)
+        => Ok(await _coordination.SendToHospitalAsync(requestId, body, GetUserId(), ct));
 
     [HttpGet("{requestId:long}/hospital-assignments")]
     [Authorize(Roles = Roles.Patient + "," + StaffRoles)]
@@ -213,15 +198,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<HospitalAssignmentDto>>> GetHospitalAssignments(
-        long requestId,
-        CancellationToken ct)
-    {
-        return Ok(await _coordination.GetHospitalAssignmentsAsync(
-            requestId,
-            GetUserId(),
-            GetUserRole(),
-            ct));
-    }
+        long requestId, CancellationToken ct)
+        => Ok(await _coordination.GetHospitalAssignmentsAsync(
+            requestId, GetUserId(), GetUserRole(), ct));
 
     [HttpGet("hospital-assignments/mine")]
     [Authorize(Roles = Roles.HospitalStaff)]
@@ -230,8 +209,7 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<List<HospitalAssignmentDto>>> GetMyHospitalAssignments(
         CancellationToken ct)
-        => Ok(await _coordination.GetMyHospitalAssignmentsAsync(
-            GetUserId(), ct));
+        => Ok(await _coordination.GetMyHospitalAssignmentsAsync(GetUserId(), ct));
 
     [HttpPost("hospital-assignments/{assignmentId:long}/respond")]
     [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
@@ -243,15 +221,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<HospitalAssignmentDto>> RespondToHospitalAssignment(
-        long assignmentId,
-        [FromBody] HospitalResponseDto body,
-        CancellationToken ct)
+        long assignmentId, [FromBody] HospitalResponseDto body, CancellationToken ct)
         => Ok(await _coordination.RespondToHospitalAssignmentAsync(
-            assignmentId,
-            body,
-            GetUserId(),
-            User.IsInRole(Roles.Admin),
-            ct));
+            assignmentId, body, GetUserId(), User.IsInRole(Roles.Admin), ct));
 
     [HttpPost("hospital-assignments/{assignmentId:long}/cancel")]
     [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
@@ -260,8 +232,7 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CancelHospitalAssignment(
-        long assignmentId,
-        CancellationToken ct)
+        long assignmentId, CancellationToken ct)
     {
         await _coordination.CancelHospitalAssignmentAsync(assignmentId, ct);
         return NoContent();
@@ -277,15 +248,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<AmbulanceAssignmentDto>> AssignAmbulance(
-        long requestId,
-        [FromBody] AssignAmbulanceDto body,
-        CancellationToken ct)
+        long requestId, [FromBody] AssignAmbulanceDto body, CancellationToken ct)
         => Ok(await _coordination.AssignAmbulanceAsync(
-            requestId,
-            body,
-            GetUserId(),
-            User.IsInRole(Roles.Admin),
-            ct));
+            requestId, body, GetUserId(), User.IsInRole(Roles.Admin), ct));
 
     [HttpGet("{requestId:long}/next-hospital")]
     [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
@@ -293,8 +258,7 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(NextHospitalDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<NextHospitalDto>> GetNextHospital(
-        long requestId,
-        CancellationToken ct)
+        long requestId, CancellationToken ct)
         => Ok(await _coordination.GetNextHospitalAsync(requestId, ct));
 
     [HttpPost("{requestId:long}/hospital-assignments/next")]
@@ -304,10 +268,8 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<HospitalAssignmentDto>> SendToNextHospital(
-        long requestId,
-        CancellationToken ct)
-        => Ok(await _coordination.SendToNextHospitalAsync(
-            requestId, GetUserId(), ct));
+        long requestId, CancellationToken ct)
+        => Ok(await _coordination.SendToNextHospitalAsync(requestId, GetUserId(), ct));
 
     [HttpGet("{requestId:long}/ambulance-assignments")]
     [Authorize(Roles = Roles.Patient + "," + StaffRoles)]
@@ -316,15 +278,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<AmbulanceAssignmentDto>>> GetAmbulanceAssignments(
-        long requestId,
-        CancellationToken ct)
-    {
-        return Ok(await _coordination.GetAmbulanceAssignmentsAsync(
-            requestId,
-            GetUserId(),
-            GetUserRole(),
-            ct));
-    }
+        long requestId, CancellationToken ct)
+        => Ok(await _coordination.GetAmbulanceAssignmentsAsync(
+            requestId, GetUserId(), GetUserRole(), ct));
 
     [HttpGet("ambulance-assignments/{assignmentId:long}")]
     [Authorize(Roles = StaffRoles)]
@@ -333,13 +289,9 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AmbulanceAssignmentDto>> GetAmbulanceAssignment(
-        long assignmentId,
-        CancellationToken ct)
+        long assignmentId, CancellationToken ct)
         => Ok(await _coordination.GetAmbulanceAssignmentAsync(
-            assignmentId,
-            GetUserId(),
-            GetUserRole(),
-            ct));
+            assignmentId, GetUserId(), GetUserRole(), ct));
 
     [HttpGet("ambulance-assignments/mine")]
     [Authorize(Roles = Roles.Paramedic)]
@@ -347,29 +299,20 @@ public class EmergencyRequestsController : ControllerBase
     [ProducesResponseType(typeof(List<AmbulanceAssignmentDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<AmbulanceAssignmentDto>>> GetMyAmbulanceAssignments(
         CancellationToken ct)
-        => Ok(await _coordination.GetMyAmbulanceAssignmentsAsync(
-            GetUserId(), ct));
-
-    // ================= Helpers =================
+        => Ok(await _coordination.GetMyAmbulanceAssignmentsAsync(GetUserId(), ct));
 
     private string GetUserId() =>
         User.FindFirstValue(ClaimTypes.NameIdentifier)
-        ?? throw new UnauthorizedAccessException(
-            "User id was not found in the access token.");
+        ?? throw new UnauthorizedAccessException("User id was not found in the access token.");
 
     private string GetUserRole() =>
         User.FindFirstValue(ClaimTypes.Role)
-        ?? throw new UnauthorizedAccessException(
-            "User role was not found in the access token.");
+        ?? throw new UnauthorizedAccessException("User role was not found in the access token.");
 
-    private async Task<PatientDto> GetCurrentPatientAsync(
-        CancellationToken ct) =>
+    private async Task<PatientDto> GetCurrentPatientAsync(CancellationToken ct) =>
         await _patients.GetByUserIdAsync(GetUserId(), ct)
-        ?? throw new UnauthorizedAccessException(
-            "No patient account is linked to the current user.");
+        ?? throw new UnauthorizedAccessException("No patient account is linked to the current user.");
 }
-
-// ================= Request models (Swagger) =================
 
 public class CreateEmergencyRequestRequest
 {

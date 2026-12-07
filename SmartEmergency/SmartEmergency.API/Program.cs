@@ -1,6 +1,7 @@
 using SmartEmergency.API.Extensions;
 using SmartEmergency.API.Hubs;
 using SmartEmergency.API.Middleware;
+using SmartEmergency.API.Services;
 using SmartEmergency.Application.DependencyInjection;
 using SmartEmergency.Application.Notifications.Interfaces;
 using SmartEmergency.Infrastructure.DependencyInjection;
@@ -19,6 +20,10 @@ builder.Services.AddControllers();
 
 // SignalR (live updates). Replaces the do-nothing defaults from AddApplication
 builder.Services.AddHttpClient();
+builder.Services.AddHttpClient<IAiTriageService, GeminiTriageService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(25);
+});
 builder.Services.AddSignalR();
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 builder.Services.AddScoped<INotificationSender, SignalRNotificationSender>();

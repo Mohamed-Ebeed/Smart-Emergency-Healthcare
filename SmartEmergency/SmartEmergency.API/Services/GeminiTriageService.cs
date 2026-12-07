@@ -1,0 +1,300 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using SmartEmergency.Application.Common.Interfaces;
+using SmartEmergency.Domain.Entities;
+using SmartEmergency.Domain.Enums;
+
+namespace SmartEmergency.API.Services;
+
+public sealed class GeminiTriageService : IAiTriageService
+{
+    private readonly HttpClient _httpClient;
+    private readonly IConfiguration _configuration;
+    private readonly IAppDbContext _db;
+    private readonly ILogger<GeminiTriageService> _logger;
+
+    public GeminiTriageService(
+        HttpClient httpClient,
+        IConfiguration configuration,
+        IAppDbContext db,
+        ILogger<GeminiTriageService> logger)
+    {
+        _httpClient = httpClient;
+        _configuration = configuration;
+        _db = db;
+        _logger = logger;
+    }
+
+    public async Task<AiTriageResultDto> AnalyzeAsync(long requestId, CancellationToken cancellationToken = default)
+    {
+        var request = await _db.EmergencyRequests.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.EmergencyRequestId == requestId, cancellationToken);
+
+        if (request is null)
+            throw new KeyNotFoundException("Emergency request not found.");
+
+        var apiKey = _configuration["Gemini:ApiKey"];
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return new AiTriageResultDto
+            {
+                Available = false,
+                Message = "AI triage is not configured. Add the Gemini API key to the API project's user-secrets or environment variables."
+            };
+        }
+
+        var emergencyTypes = await _db.EmergencyTypes.AsNoTracking()
+            .OrderBy(x => x.Name).ToListAsync(cancellationToken);
+        var departments = await _db.Departments.AsNoTracking()
+            .Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync(cancellationToken);
+
+        if (emergencyTypes.Count == 0)
+        {
+            return new AiTriageResultDto
+            {
+                Available = false,
+                Message = "AI triage is unavailable because no emergency types are configured."
+            };
+        }
+
+        var safeDescription = RedactPotentialIdentifiers(request.Description ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(safeDescription))
+        {
+            return new AiTriageResultDto
+            {
+                Available = false,
+                Message = "The description is empty after privacy filtering. Please provide the symptoms without personal names, phone numbers, email addresses, or addresses."
+            };
+        }
+
+        var prompt = BuildPrompt(safeDescription, emergencyTypes.Select(x => x.Name), departments.Select(x => x.Name));
+        var model = _configuration["Gemini:Model"];
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            return Unavailable(
+                "AI triage is not fully configured. Set Gemini:Model to a model currently enabled for your Google AI Studio API key.");
+        }
+
+        var endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions";
+        using var message = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        message.Headers.Add("x-goog-api-key", apiKey);
+        message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        message.Content = new StringContent(
+            JsonSerializer.Serialize(new
+            {
+                model,
+                input = prompt,
+                store = false,
+                response_format = new
+                {
+                    type = "text",
+                    mime_type = "application/json",
+                    schema = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            emergencyType = new { type = "string" },
+                            priority = new { type = "string", @enum = new[] { "Low", "Medium", "High", "Critical" } },
+                            department = new { type = "string" },
+                            confidenceScore = new { type = "number" },
+                            reasoningSummary = new { type = "string" }
+                        },
+                        required = new[] { "emergencyType", "priority", "department", "confidenceScore", "reasoningSummary" },
+                        additionalProperties = false
+                    }
+                }
+            }),
+            Encoding.UTF8,
+            "application/json");
+
+        try
+        {
+            using var response = await _httpClient.SendAsync(message, cancellationToken);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Gemini triage failed with HTTP status {StatusCode}.", (int)response.StatusCode);
+                return Unavailable("The AI service is temporarily unavailable. The emergency request has not been changed; continue with normal operator review.");
+            }
+
+            var generatedText = ExtractInteractionText(responseBody);
+            var output = JsonSerializer.Deserialize<GeminiTriageOutput>(
+                StripJsonFences(generatedText),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (output is null)
+                throw new JsonException("Gemini returned an empty triage result.");
+
+            var suggestedType = emergencyTypes.FirstOrDefault(x =>
+                string.Equals(x.Name, output.EmergencyType, StringComparison.OrdinalIgnoreCase));
+            var suggestedDepartment = departments.FirstOrDefault(x =>
+                string.Equals(x.Name, output.Department, StringComparison.OrdinalIgnoreCase));
+
+            if (!Enum.TryParse<Priority>(output.Priority, true, out var suggestedPriority) ||
+                !Enum.IsDefined(suggestedPriority))
+                suggestedPriority = request.Priority ?? Priority.Medium;
+
+            var confidence = Math.Clamp(output.ConfidenceScore, 0m, 1m);
+            var summary = string.IsNullOrWhiteSpace(output.ReasoningSummary)
+                ? "AI-generated suggestion. A qualified staff member must review the case."
+                : output.ReasoningSummary.Trim();
+            if (summary.Length > 1000)
+                summary = summary[..1000];
+
+            var result = new AITriageResult
+            {
+                EmergencyRequestId = requestId,
+                SuggestedEmergencyTypeId = suggestedType?.EmergencyTypeId,
+                SuggestedPriority = suggestedPriority,
+                SuggestedDepartmentId = suggestedDepartment?.DepartmentId,
+                ConfidenceScore = confidence,
+                ReasoningSummary = summary,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _db.AITriageResults.Add(result);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            return new AiTriageResultDto
+            {
+                Available = true,
+                Message = "AI suggestions are ready for human review. This is not a medical diagnosis and has not changed the emergency request.",
+                AITriageResultId = result.AITriageResultId,
+                SuggestedEmergencyTypeId = result.SuggestedEmergencyTypeId,
+                SuggestedEmergencyType = suggestedType?.Name,
+                SuggestedPriority = result.SuggestedPriority,
+                SuggestedDepartmentId = result.SuggestedDepartmentId,
+                SuggestedDepartment = suggestedDepartment?.Name,
+                ConfidenceScore = result.ConfidenceScore,
+                ReasoningSummary = result.ReasoningSummary,
+                CreatedAt = result.CreatedAt
+            };
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("Gemini triage timed out for request {RequestId}.", requestId);
+            return Unavailable("The AI service timed out. The emergency request has not been changed; continue with normal operator review.");
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning(ex, "Gemini network request failed for request {RequestId}.", requestId);
+            return Unavailable("The AI service could not be reached. The emergency request has not been changed; continue with normal operator review.");
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "Gemini returned an invalid response for request {RequestId}.", requestId);
+            return Unavailable("The AI service returned an invalid response. The emergency request has not been changed; continue with normal operator review.");
+        }
+    }
+
+    private static AiTriageResultDto Unavailable(string message) =>
+        new() { Available = false, Message = message };
+
+    private static string BuildPrompt(string description, IEnumerable<string> emergencyTypes, IEnumerable<string> departments)
+    {
+        var types = string.Join(", ", emergencyTypes);
+        var departmentNames = string.Join(", ", departments);
+        return $"""
+            You are an assistive emergency-intake classification tool, not a doctor.
+            Analyze only the anonymized emergency description. Do not diagnose or invent facts.
+            Choose EmergencyType only from this exact list: [{types}].
+            Choose Department only from this exact list: [{departmentNames}]. If none fits, return an empty string.
+            Priority must be exactly Low, Medium, High, or Critical.
+            ConfidenceScore must be a number from 0 to 1 and describes classification confidence, not clinical certainty.
+            Return only valid JSON with properties emergencyType, priority, department, confidenceScore, reasoningSummary.
+            reasoningSummary must be brief and based only on the supplied description.
+            Emergency description:
+            {description}
+            """;
+    }
+
+    private static string RedactPotentialIdentifiers(string value)
+    {
+        var redacted = Regex.Replace(value,
+            @"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}",
+            "[REDACTED_EMAIL]", RegexOptions.IgnoreCase);
+        redacted = Regex.Replace(redacted,
+            @"(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)",
+            "[REDACTED_PHONE_OR_NUMBER]");
+        redacted = Regex.Replace(redacted,
+            @"(?i)\b(?:my name is|patient name|name)\s*[:is-]*\s*[\p{L}][\p{L}\s'-]{1,50}",
+            "[REDACTED_NAME]");
+        redacted = Regex.Replace(redacted,
+            @"(?i)\b(?:my address is|home address|address)\s*[:is-]*\s*[^,;\n]{3,100}",
+            "[REDACTED_ADDRESS]");
+        return redacted.Trim();
+    }
+
+    private static string ExtractInteractionText(string responseBody)
+    {
+        using var document = JsonDocument.Parse(responseBody);
+        var root = document.RootElement;
+
+        if (root.TryGetProperty("output_text", out var outputText) &&
+            outputText.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(outputText.GetString()))
+        {
+            return outputText.GetString()!;
+        }
+
+        if (root.TryGetProperty("steps", out var steps) &&
+            steps.ValueKind == JsonValueKind.Array)
+        {
+            var textParts = new List<string>();
+            foreach (var step in steps.EnumerateArray())
+            {
+                if (!step.TryGetProperty("type", out var stepType) ||
+                    !string.Equals(stepType.GetString(), "model_output", StringComparison.OrdinalIgnoreCase) ||
+                    !step.TryGetProperty("content", out var content) ||
+                    content.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                foreach (var part in content.EnumerateArray())
+                {
+                    if (part.TryGetProperty("type", out var partType) &&
+                        string.Equals(partType.GetString(), "text", StringComparison.OrdinalIgnoreCase) &&
+                        part.TryGetProperty("text", out var text) &&
+                        text.ValueKind == JsonValueKind.String)
+                    {
+                        textParts.Add(text.GetString() ?? string.Empty);
+                    }
+                }
+            }
+
+            var combined = string.Concat(textParts);
+            if (!string.IsNullOrWhiteSpace(combined))
+                return combined;
+        }
+
+        throw new JsonException("Gemini interaction did not contain model output text.");
+    }
+
+    private static string StripJsonFences(string value)
+    {
+        var text = value.Trim();
+        if (text.StartsWith("```", StringComparison.Ordinal))
+        {
+            var firstLineEnd = text.IndexOf('\n');
+            if (firstLineEnd >= 0)
+                text = text[(firstLineEnd + 1)..];
+            if (text.EndsWith("```", StringComparison.Ordinal))
+                text = text[..^3];
+        }
+        return text.Trim();
+    }
+
+    private sealed class GeminiTriageOutput
+    {
+        public string EmergencyType { get; set; } = string.Empty;
+        public string Priority { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public decimal ConfidenceScore { get; set; }
+        public string ReasoningSummary { get; set; } = string.Empty;
+    }
+}
