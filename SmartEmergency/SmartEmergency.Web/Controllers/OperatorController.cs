@@ -1,8 +1,10 @@
 using System.Net.Http;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.Common.Models;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
+using SmartEmergency.Application.Hospitals.DTOs;
 using SmartEmergency.Domain.Common;
 using SmartEmergency.Domain.Enums;
 using SmartEmergency.Web.Services.Api;
@@ -13,10 +15,14 @@ namespace SmartEmergency.Web.Controllers;
 public class OperatorController : Controller
 {
     private readonly ApiClient _apiClient;
+    private readonly IConfiguration _configuration;
 
-    public OperatorController(ApiClient apiClient)
+    public OperatorController(
+        ApiClient apiClient,
+        IConfiguration configuration)
     {
         _apiClient = apiClient;
+        _configuration = configuration;
     }
 
     [HttpGet]
@@ -71,7 +77,6 @@ public class OperatorController : Controller
             if (request is null)
                 return NotFound();
 
-            // Load ambulance and paramedic details separately; they are not part of EmergencyRequestDto.
             var ambulanceAssignments = await _apiClient.GetAsync<List<AmbulanceAssignmentDto>>(
                 $"api/emergency-requests/{id}/ambulance-assignments", token, ct);
 
@@ -99,9 +104,7 @@ public class OperatorController : Controller
         {
             await _apiClient.PostNoContentAsync(
                 $"api/emergency-requests/{requestId}/hospital-assignments/next",
-                new { },
-                token,
-                ct);
+                new { }, token, ct);
 
             TempData["SuccessMessage"] = "The request was sent to the next suitable hospital.";
         }
@@ -135,9 +138,7 @@ public class OperatorController : Controller
         {
             await _apiClient.PostNoContentAsync(
                 $"api/emergency-requests/{requestId}/status",
-                new { NewStatus = parsedStatus },
-                token,
-                ct);
+                new { NewStatus = parsedStatus }, token, ct);
 
             TempData["SuccessMessage"] = "Emergency request status updated.";
         }
@@ -150,10 +151,60 @@ public class OperatorController : Controller
     }
 
     [HttpGet]
-    public IActionResult Tracking()
+    public async Task<IActionResult> Tracking(CancellationToken ct)
     {
-        // The current API exposes ambulances by hospital, not a global operator endpoint.
-        // Avoid showing incomplete tracking data until the API provides an operator-wide feed.
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        var trackingItems = new List<object>();
+
+        try
+        {
+            var hospitals = await _apiClient.GetAsync<List<HospitalDto>>(
+                "api/hospitals?activeOnly=true", token, ct) ?? new();
+
+            foreach (var hospital in hospitals)
+            {
+                try
+                {
+                    var ambulances = await _apiClient.GetAsync<List<AmbulanceDto>>(
+                        $"api/ambulances?hospitalId={hospital.HospitalId}", token, ct) ?? new();
+
+                    trackingItems.AddRange(ambulances.Select(ambulance => new
+                    {
+                        ambulanceId = ambulance.AmbulanceId,
+                        hospitalId = ambulance.HospitalId,
+                        hospitalName = hospital.Name,
+                        vehicleNumber = ambulance.VehicleNumber,
+                        status = ambulance.AmbulanceStatus.ToString(),
+                        latitude = ambulance.LastKnownLatitude,
+                        longitude = ambulance.LastKnownLongitude
+                    }));
+                }
+                catch (HttpRequestException)
+                {
+                    // Keep other hospitals visible if one hospital's ambulance feed fails.
+                }
+            }
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "Could not load the current ambulance locations. Live updates will reconnect when the API is available.";
+        }
+
+        var apiBaseUrl = _configuration["ApiSettings:BaseUrl"];
+        if (string.IsNullOrWhiteSpace(apiBaseUrl) ||
+            !Uri.TryCreate(apiBaseUrl, UriKind.Absolute, out var apiUri))
+        {
+            TempData["ErrorMessage"] = "The API base URL is not configured correctly.";
+            return View();
+        }
+
+        ViewBag.TrackingData = JsonSerializer.Serialize(trackingItems);
+        ViewBag.HubUrl = new Uri(apiUri, "hubs/emergency").ToString();
+        ViewBag.AccessToken = token;
+
         return View();
     }
 }
