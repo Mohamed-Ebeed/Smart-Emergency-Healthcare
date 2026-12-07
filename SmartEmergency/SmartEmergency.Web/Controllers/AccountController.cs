@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.Auth.DTOs;
+using SmartEmergency.Application.Auth.Interfaces;
+using SmartEmergency.Domain.Common;
+using SmartEmergency.Infrastructure.Data;
+using SmartEmergency.Infrastructure.Identity;
 using SmartEmergency.Web.Services.Api;
 using SmartEmergency.Web.ViewModels.Account;
 
@@ -13,16 +17,33 @@ namespace SmartEmergency.Web.Controllers
     public class AccountController : Controller
     {
         private readonly ApiClient _apiClient;
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
+        private readonly ApplicationDbContext _db;
+        private readonly IJwtTokenService _jwtTokenService;
+        private readonly IConfiguration _configuration;
 
-        public AccountController(ApiClient apiClient)
+        public AccountController(
+            ApiClient apiClient,
+            UserManager<ApplicationUser> userManager,
+            SignInManager<ApplicationUser> signInManager,
+            ApplicationDbContext db,
+            IJwtTokenService jwtTokenService,
+            IConfiguration configuration)
         {
             _apiClient = apiClient;
+            _userManager = userManager;
+            _signInManager = signInManager;
+            _db = db;
+            _jwtTokenService = jwtTokenService;
+            _configuration = configuration;
         }
 
         [AllowAnonymous]
         [HttpGet]
         public IActionResult Login(string? returnUrl = null)
         {
+            ViewBag.GoogleLoginEnabled = IsGoogleLoginConfigured();
             return View(new LoginViewModel
             {
                 ReturnUrl = returnUrl
@@ -84,6 +105,127 @@ namespace SmartEmergency.Web.Controllers
                 return View(model);
             }
         }
+
+        [AllowAnonymous]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult ExternalLogin(string provider, string? returnUrl = null)
+        {
+            if (!string.Equals(provider, "Google", StringComparison.OrdinalIgnoreCase) || !IsGoogleLoginConfigured())
+            {
+                TempData["Error"] = "Google sign-in is not configured yet.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            var redirectUrl = Url.Action(nameof(ExternalLoginCallback), new { returnUrl });
+            var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl!);
+            return Challenge(properties, provider);
+        }
+
+        [AllowAnonymous]
+        [HttpGet]
+        public async Task<IActionResult> ExternalLoginCallback(string? returnUrl = null, string? remoteError = null)
+        {
+            if (!string.IsNullOrWhiteSpace(remoteError))
+            {
+                TempData["Error"] = "Google sign-in was cancelled or could not be completed.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            var info = await _signInManager.GetExternalLoginInfoAsync();
+            if (info is null)
+            {
+                TempData["Error"] = "Google sign-in information could not be read. Please try again.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            var verifiedClaim = info.Principal.FindFirst("urn:google:email_verified")?.Value;
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+            var fullName = info.Principal.FindFirstValue(ClaimTypes.Name);
+            if (!string.Equals(verifiedClaim, "true", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(email))
+            {
+                await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                TempData["Error"] = "Google must provide a verified email address to sign in.";
+                return RedirectToAction(nameof(Login));
+            }
+
+            try
+            {
+                var user = await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+                if (user is null)
+                {
+                    user = await _userManager.FindByEmailAsync(email);
+                    if (user is not null)
+                    {
+                        var linked = await _userManager.AddLoginAsync(user, info);
+                        if (!linked.Succeeded)
+                            throw new InvalidOperationException(string.Join("; ", linked.Errors.Select(e => e.Description)));
+                    }
+                    else
+                    {
+                        await using var transaction = await _db.Database.BeginTransactionAsync();
+                        user = new ApplicationUser
+                        {
+                            UserName = email,
+                            Email = email,
+                            EmailConfirmed = true,
+                            FullName = string.IsNullOrWhiteSpace(fullName) ? email : fullName
+                        };
+
+                        var created = await _userManager.CreateAsync(user);
+                        if (!created.Succeeded)
+                            throw new InvalidOperationException(string.Join("; ", created.Errors.Select(e => e.Description)));
+
+                        var role = await _userManager.AddToRoleAsync(user, Roles.Patient);
+                        if (!role.Succeeded)
+                            throw new InvalidOperationException(string.Join("; ", role.Errors.Select(e => e.Description)));
+
+                        _db.Patients.Add(new SmartEmergency.Domain.Entities.Patient { UserId = user.Id });
+                        var login = await _userManager.AddLoginAsync(user, info);
+                        if (!login.Succeeded)
+                            throw new InvalidOperationException(string.Join("; ", login.Errors.Select(e => e.Description)));
+
+                        await _db.SaveChangesAsync();
+                        await transaction.CommitAsync();
+                    }
+                }
+
+                var roles = await _userManager.GetRolesAsync(user);
+                var roleName = roles.FirstOrDefault();
+                if (string.IsNullOrWhiteSpace(roleName))
+                    throw new InvalidOperationException("The account has no assigned role.");
+
+                var token = _jwtTokenService.CreateToken(new UserDto
+                {
+                    Id = user.Id,
+                    FullName = user.FullName,
+                    Email = user.Email ?? email,
+                    PhoneNumber = user.PhoneNumber ?? string.Empty,
+                    Role = roleName
+                });
+
+                await SignInUserAsync(token, false);
+                await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+
+                if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+                    return Redirect(returnUrl);
+
+                return RedirectToAction("Index", "Home");
+            }
+            catch (Exception ex)
+            {
+                await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+                // Keep provider details in server logs; do not expose them to the browser.
+                HttpContext.RequestServices.GetRequiredService<ILogger<AccountController>>()
+                    .LogError(ex, "Google external sign-in failed.");
+                TempData["Error"] = "Google sign-in could not be completed for this account.";
+                return RedirectToAction(nameof(Login));
+            }
+        }
+
+        private bool IsGoogleLoginConfigured()
+            => !string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientId"])
+               && !string.IsNullOrWhiteSpace(_configuration["Authentication:Google:ClientSecret"]);
 
         [AllowAnonymous]
         [HttpGet]

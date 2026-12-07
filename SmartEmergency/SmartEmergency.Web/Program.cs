@@ -48,6 +48,21 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = false;
 });
 
+// Google external login is enabled only when credentials are configured in User Secrets/environment.
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    builder.Services.AddAuthentication()
+        .AddGoogle(options =>
+        {
+            options.ClientId = googleClientId;
+            options.ClientSecret = googleClientSecret;
+            options.Scope.Add("email");
+            options.ClaimActions.MapJsonKey("urn:google:email_verified", "email_verified");
+        });
+}
+
 // API Client
 builder.Services.AddHttpClient<ApiClient>(client =>
 {
