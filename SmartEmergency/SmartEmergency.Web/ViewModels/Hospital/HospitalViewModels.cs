@@ -32,10 +32,7 @@ public class HospitalDashboardViewModel
     public int BusyCount => Ambulances.Count(a => a.Status == AmbulanceStatus.Busy);
     public int OfflineCount => Ambulances.Count(a => a.Status == AmbulanceStatus.Offline);
 
-    /// <summary>
-    /// True only when the API exposes an endpoint that lists the assignments received by a hospital.
-    /// It does NOT exist yet (only GET api/emergency-requests/{requestId}/hospital-assignments), so this stays false.
-    /// </summary>
+    /// <summary>Whether the current hospital staff user can load all incoming assignments.</summary>
     public bool IncomingListAvailable { get; set; }
 
     public string? AmbulancesError { get; set; }

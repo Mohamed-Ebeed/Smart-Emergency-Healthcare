@@ -17,12 +17,8 @@ namespace SmartEmergency.Web.Controllers;
 /// Operator sends request to hospital -> staff ACCEPTS / REJECTS -> only after acceptance staff assigns
 /// an ambulance + paramedic. Only verified API endpoints are used.
 ///
-/// API GAPS (reported to Mohamed - nothing is invented here):
-///  1. No endpoint lists the assignments received by a hospital. Only
-///     GET api/emergency-requests/{requestId}/hospital-assignments exists, so the Assignments page works
-///     per request id until a "by hospital" endpoint is added.
-///  2. No endpoint lists a hospital's paramedics (the service has GetParamedicsByHospitalAsync but no controller
-///     exposes it), so the paramedic id is typed in on the Assign Ambulance page.
+/// The incoming assignments list is scoped to the authenticated hospital.
+/// The paramedic selector still uses an ID because no hospital-paramedic API endpoint is exposed yet.
 /// </summary>
 [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
 public class HospitalController : Controller
@@ -83,15 +79,31 @@ public class HospitalController : Controller
     public async Task<IActionResult> Assignments(long? requestId, CancellationToken ct)
     {
         var page = new HospitalAssignmentsPageViewModel { RequestId = requestId };
-        if (requestId is null or <= 0)
-            return View(page);
-
         page.Searched = true;
         try
         {
-            var items = await GetAsync<List<HospitalAssignmentDto>>(
-                $"{RequestsBase}/{requestId}/hospital-assignments", ct) ?? new();
-            page.Items = items.Select(HospitalMapper.ToViewModel).OrderByDescending(a => a.AssignedAt).ToList();
+            List<HospitalAssignmentDto> items;
+
+            if (requestId is > 0)
+            {
+                items = await GetAsync<List<HospitalAssignmentDto>>(
+                    $"{RequestsBase}/{requestId}/hospital-assignments", ct) ?? new();
+            }
+            else if (User.IsInRole(Roles.HospitalStaff))
+            {
+                items = await GetAsync<List<HospitalAssignmentDto>>(
+                    $"{RequestsBase}/hospital-assignments/mine", ct) ?? new();
+            }
+            else
+            {
+                page.LoadError = "Enter an emergency request number to search as an administrator.";
+                return View(page);
+            }
+
+            page.Items = items
+                .Select(HospitalMapper.ToViewModel)
+                .OrderByDescending(a => a.AssignedAt)
+                .ToList();
         }
         catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
         {

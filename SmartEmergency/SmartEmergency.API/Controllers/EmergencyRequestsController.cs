@@ -223,6 +223,16 @@ public class EmergencyRequestsController : ControllerBase
             ct));
     }
 
+    [HttpGet("hospital-assignments/mine")]
+    [Authorize(Roles = Roles.HospitalStaff)]
+    [EndpointSummary("Get all emergency assignments sent to my hospital")]
+    [ProducesResponseType(typeof(List<HospitalAssignmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<List<HospitalAssignmentDto>>> GetMyHospitalAssignments(
+        CancellationToken ct)
+        => Ok(await _coordination.GetMyHospitalAssignmentsAsync(
+            GetUserId(), ct));
+
     [HttpPost("hospital-assignments/{assignmentId:long}/respond")]
     [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
     [EndpointSummary("Hospital accepts or rejects a request")]

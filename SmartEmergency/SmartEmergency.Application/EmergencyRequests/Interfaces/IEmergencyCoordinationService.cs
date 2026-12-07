@@ -41,6 +41,10 @@ public interface IEmergencyCoordinationService
         string userRole,
         CancellationToken ct = default);
 
+    Task<List<HospitalAssignmentDto>> GetMyHospitalAssignmentsAsync(
+        string hospitalStaffUserId,
+        CancellationToken ct = default);
+
     Task<NextHospitalDto> GetNextHospitalAsync(
         long requestId,
         CancellationToken ct = default);

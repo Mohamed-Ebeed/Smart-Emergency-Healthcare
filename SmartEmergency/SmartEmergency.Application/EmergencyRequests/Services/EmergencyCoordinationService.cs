@@ -335,6 +335,24 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .ToListAsync(ct);
     }
 
+    public async Task<List<HospitalAssignmentDto>> GetMyHospitalAssignmentsAsync(
+        string hospitalStaffUserId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(hospitalStaffUserId))
+            throw new ArgumentException("Hospital staff user ID is required.");
+
+        var hospitalId = await GetHospitalStaffHospitalIdAsync(
+            hospitalStaffUserId, ct);
+
+        return await _db.EmergencyHospitalAssignments
+            .AsNoTracking()
+            .Where(a => a.HospitalId == hospitalId)
+            .OrderByDescending(a => a.AssignedAt)
+            .Select(ToHospitalAssignmentDto)
+            .ToListAsync(ct);
+    }
+
     public async Task<NextHospitalDto> GetNextHospitalAsync(
         long requestId,
         CancellationToken ct = default)
