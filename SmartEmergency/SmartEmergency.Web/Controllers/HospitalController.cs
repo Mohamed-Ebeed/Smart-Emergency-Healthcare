@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SmartEmergency.Application.EmergencyRequests.DTOs;
 using SmartEmergency.Application.Hospitals.DTOs;
@@ -32,6 +33,18 @@ public class HospitalController : Controller
 
     public HospitalController(ApiClient api) => _api = api;
 
+    private string? GetAccessToken() =>
+        HttpContext.Session.GetString("AccessToken");
+
+    private Task<T?> GetAsync<T>(string endpoint, CancellationToken ct)
+        where T : class =>
+        _api.GetAsync<T>(endpoint, GetAccessToken(), ct);
+
+    private Task<TResponse?> PostAsync<TRequest, TResponse>(
+        string endpoint, TRequest data, CancellationToken ct)
+        where TResponse : class =>
+        _api.PostAsync<TRequest, TResponse>(endpoint, data, GetAccessToken(), ct);
+
     // ============ Dashboard ============
 
     [HttpGet]
@@ -40,7 +53,7 @@ public class HospitalController : Controller
         HospitalDashboardViewModel vm;
         try
         {
-            var hospitals = await _api.GetAsync<List<HospitalDto>>("api/hospitals?activeOnly=true", ct) ?? new();
+            var hospitals = await GetAsync<List<HospitalDto>>("api/hospitals?activeOnly=true", ct) ?? new();
             vm = HospitalMapper.ToDashboard(hospitals, hospitalId, null);
         }
         catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
@@ -52,7 +65,7 @@ public class HospitalController : Controller
         {
             try
             {
-                var ambulances = await _api.GetAsync<List<AmbulanceDto>>($"api/ambulances?hospitalId={hospitalId}", ct) ?? new();
+                var ambulances = await GetAsync<List<AmbulanceDto>>($"api/ambulances?hospitalId={hospitalId}", ct) ?? new();
                 vm.Ambulances = ambulances.Select(HospitalMapper.ToViewModel).ToList();
             }
             catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
@@ -76,7 +89,7 @@ public class HospitalController : Controller
         page.Searched = true;
         try
         {
-            var items = await _api.GetAsync<List<HospitalAssignmentDto>>(
+            var items = await GetAsync<List<HospitalAssignmentDto>>(
                 $"{RequestsBase}/{requestId}/hospital-assignments", ct) ?? new();
             page.Items = items.Select(HospitalMapper.ToViewModel).OrderByDescending(a => a.AssignedAt).ToList();
         }
@@ -95,13 +108,13 @@ public class HospitalController : Controller
     {
         try
         {
-            var request = await _api.GetAsync<EmergencyRequestDto>($"{RequestsBase}/{requestId}", ct);
+            var request = await GetAsync<EmergencyRequestDto>($"{RequestsBase}/{requestId}", ct);
             if (request is null)
                 return View(new HospitalAssignmentDetailsViewModel { RequestId = requestId, LoadError = "The emergency request was not found." });
 
-            var assignments = await _api.GetAsync<List<HospitalAssignmentDto>>(
+            var assignments = await GetAsync<List<HospitalAssignmentDto>>(
                 $"{RequestsBase}/{requestId}/hospital-assignments", ct) ?? new();
-            var ambulanceAssignments = await _api.GetAsync<List<AmbulanceAssignmentDto>>(
+            var ambulanceAssignments = await GetAsync<List<AmbulanceAssignmentDto>>(
                 $"{RequestsBase}/{requestId}/ambulance-assignments", ct) ?? new();
 
             return View(HospitalMapper.ToDetails(request, assignments, ambulanceAssignments));
@@ -129,7 +142,7 @@ public class HospitalController : Controller
 
         try
         {
-            await _api.PostAsync<HospitalResponseDto, HospitalAssignmentDto>(
+            await PostAsync<HospitalResponseDto, HospitalAssignmentDto>(
                 $"{RequestsBase}/hospital-assignments/{model.AssignmentId}/respond",
                 HospitalMapper.ToDto(model), ct);
 
@@ -175,7 +188,7 @@ public class HospitalController : Controller
         {
             if (ModelState.IsValid)
             {
-                await _api.PostAsync<AssignAmbulanceDto, AmbulanceAssignmentDto>(
+                await PostAsync<AssignAmbulanceDto, AmbulanceAssignmentDto>(
                     $"{RequestsBase}/{model.RequestId}/ambulance-assignments",
                     HospitalMapper.ToDto(model), ct);
 
@@ -212,14 +225,14 @@ public class HospitalController : Controller
     /// <summary>Returns null when no accepted hospital assignment exists yet (workflow is not bypassed).</summary>
     private async Task<AssignAmbulanceViewModel?> BuildAssignAmbulanceAsync(long requestId, CancellationToken ct)
     {
-        var assignments = await _api.GetAsync<List<HospitalAssignmentDto>>(
+        var assignments = await GetAsync<List<HospitalAssignmentDto>>(
             $"{RequestsBase}/{requestId}/hospital-assignments", ct) ?? new();
 
         var accepted = assignments.FirstOrDefault(a => a.AssignmentStatus == AssignmentStatus.Accepted);
         if (accepted is null)
             return null;
 
-        var ambulances = await _api.GetAsync<List<AmbulanceDto>>(
+        var ambulances = await GetAsync<List<AmbulanceDto>>(
             $"api/ambulances?hospitalId={accepted.HospitalId}&availableOnly=true", ct) ?? new();
 
         return HospitalMapper.ToAssignAmbulance(requestId, accepted, ambulances);
