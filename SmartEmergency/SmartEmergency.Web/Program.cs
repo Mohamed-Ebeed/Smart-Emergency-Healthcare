@@ -1,9 +1,9 @@
-
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using SmartEmergency.Application.DependencyInjection;
 using SmartEmergency.Infrastructure.DependencyInjection;
 using SmartEmergency.Web.Services.Api;
-
+using Microsoft.AspNetCore.Authentication.OAuth.Claims;
 var builder = WebApplication.CreateBuilder(args);
 
 // Dependency Injection
