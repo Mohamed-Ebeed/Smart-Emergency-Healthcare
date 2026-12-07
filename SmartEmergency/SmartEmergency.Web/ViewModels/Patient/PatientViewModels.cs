@@ -22,12 +22,19 @@ public class PatientProfileViewModel : IValidatableObject
     }
 }
 
-/// <summary>Read-only: the general medical profile is managed by Doctor/Admin only.</summary>
+/// <summary>Patient-entered, self-reported information; not a clinician-confirmed diagnosis.</summary>
 public class MedicalProfileViewModel
 {
+    [StringLength(3)]
+    [RegularExpression(@"^(A|B|AB|O)[+-]$", ErrorMessage = "Choose a valid blood type or leave it blank.")]
     public string? BloodType { get; set; }
+
+    [StringLength(500)]
     public string? PrimaryConditions { get; set; }
+
+    [StringLength(1000)]
     public string? CurrentNotes { get; set; }
+
     public DateTime LastUpdatedAt { get; set; }
 }
 

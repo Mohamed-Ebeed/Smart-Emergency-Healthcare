@@ -25,6 +25,13 @@ public static class PatientMapper
         LastUpdatedAt = dto.LastUpdatedAt
     };
 
+    public static UpdateMedicalProfileDto ToUpdateDto(MedicalProfileViewModel vm) => new()
+    {
+        BloodType = string.IsNullOrWhiteSpace(vm.BloodType) ? null : vm.BloodType.Trim().ToUpperInvariant(),
+        PrimaryConditions = vm.PrimaryConditions?.Trim(),
+        CurrentNotes = vm.CurrentNotes?.Trim()
+    };
+
     public static ChronicDiseaseViewModel ToViewModel(PatientChronicDiseaseDto dto) => new()
     {
         Id = dto.ChronicDiseaseId,

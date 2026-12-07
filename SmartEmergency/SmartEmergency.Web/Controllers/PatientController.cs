@@ -13,9 +13,8 @@ namespace SmartEmergency.Web.Controllers;
 
 /// <summary>
 /// Patient profile + medical information pages. All data goes through the existing ApiClient.
-/// Business rule: the patient manages ONLY self-reported data (chronic diseases, allergies,
-/// medications, emergency contacts). The general medical profile is read-only here
-/// (PUT medical-profile is Doctor/Admin only in the API) so no action exists to edit it.
+/// Patients may maintain self-reported medical information. The API still scopes every
+/// update to the authenticated patient's own record; clinicians can verify clinical details.
 /// </summary>
 [Authorize(Roles = Roles.Patient)]
 public class PatientController : Controller
@@ -106,6 +105,37 @@ public class PatientController : Controller
         {
             return View(new PatientMedicalInformationViewModel { LoadError = ApiErrorMessages.From(ex) });
         }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveMedicalProfile(MedicalProfileViewModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = string.Join(" ", ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrWhiteSpace(m)));
+            return RedirectToAction(nameof(MedicalInformation));
+        }
+
+        try
+        {
+            var patient = await GetAsync<PatientDto>("api/patients/me", ct)
+                ?? throw new HttpRequestException("No patient record is linked to this account.", null, HttpStatusCode.NotFound);
+
+            await PutAsync<UpdateMedicalProfileDto, MedicalProfileDto>(
+                $"api/patients/{patient.PatientId}/medical-profile",
+                PatientMapper.ToUpdateDto(model), ct);
+
+            TempData["Success"] = "Your self-reported medical profile was saved. Clinical details should be verified by a healthcare professional.";
+        }
+        catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
+        {
+            TempData["Error"] = ApiErrorMessages.From(ex);
+        }
+
+        return RedirectToAction(nameof(MedicalInformation));
     }
 
     // ============ Chronic diseases ============

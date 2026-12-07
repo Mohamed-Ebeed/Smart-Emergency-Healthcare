@@ -16,7 +16,7 @@ namespace SmartEmergency.API.Controllers;
 [Produces("application/json")]
 public class MedicalProfileController : PatientApiControllerBase
 {
-    private static readonly string[] MedicalEditRoles = { Roles.Doctor, Roles.Admin };
+    private static readonly string[] MedicalEditRoles = { Roles.Patient, Roles.Doctor, Roles.Admin };
 
     private static readonly string[] ContactEditRoles = { Roles.Admin };
 
@@ -88,7 +88,7 @@ public class MedicalProfileController : PatientApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public Task<ActionResult> SaveProfile(int patientId, UpdateMedicalProfileDto dto, CancellationToken ct) => HandleAsync(async () =>
     {
-        var denied = await CheckAccessAsync(patientId, MedicalEditRoles, allowPatient: false, ct);
+        var denied = await CheckAccessAsync(patientId, MedicalEditRoles, allowPatient: true, ct);
         if (denied is not null) return denied;
 
         var exists = await _profiles.GetAsync(patientId, ct) is not null;

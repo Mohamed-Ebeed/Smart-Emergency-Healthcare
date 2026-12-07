@@ -22,23 +22,36 @@
 {
 <div>
 
-    @* ================= General medical profile (READ ONLY for the patient) ================= *@
+    @* ================= Self-reported medical profile ================= *@
     <div class="card se-card border-0 mb-4 se-fade">
-        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="fw-semibold">Medical profile</span><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis ms-auto">Read-only · managed by your doctor</span></div>
+        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span><span class="fw-semibold">Medical profile</span><span class="badge rounded-pill bg-info-subtle text-info-emphasis ms-auto">Self-reported</span></div>
         <div class="card-body p-4">
-            @if (Model.MedicalProfile is null)
-            {
-                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg><p class="mb-0">No medical profile has been created for you yet.</p></div>
-            }
-            else
-            {
-                <dl class="row mb-0 se-dl">
-                    <dt class="col-sm-3">Blood type</dt><dd class="col-sm-9">@(Model.MedicalProfile.BloodType ?? "-")</dd>
-                    <dt class="col-sm-3">Primary conditions</dt><dd class="col-sm-9">@(Model.MedicalProfile.PrimaryConditions ?? "-")</dd>
-                    <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@(Model.MedicalProfile.CurrentNotes ?? "-")</dd>
-                    <dt class="col-sm-3">Last updated</dt><dd class="col-sm-9">@Model.MedicalProfile.LastUpdatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
-                </dl>
-            }
+            <div class="alert alert-info small">This information is entered by you and is not a confirmed diagnosis. A healthcare professional should verify blood type and clinical details before relying on them for treatment.</div>
+            <form asp-action="SaveMedicalProfile" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-4">
+                    <label class="form-label" for="BloodType">Blood type</label>
+                    <select class="form-select" id="BloodType" name="BloodType">
+                        <option value="">Unknown</option>
+                        @foreach (var bloodType in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" })
+                        {
+                            <option value="@bloodType" selected="@(Model.MedicalProfile?.BloodType == bloodType)">@bloodType</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="PrimaryConditions">Known medical conditions</label>
+                    <textarea class="form-control" id="PrimaryConditions" name="PrimaryConditions" rows="2" maxlength="500">@Model.MedicalProfile?.PrimaryConditions</textarea>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="CurrentNotes">Additional medical notes</label>
+                    <textarea class="form-control" id="CurrentNotes" name="CurrentNotes" rows="3" maxlength="1000">@Model.MedicalProfile?.CurrentNotes</textarea>
+                </div>
+                <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="small text-muted">@(Model.MedicalProfile is null ? "No profile saved yet." : $"Last updated: {Model.MedicalProfile.LastUpdatedAt:yyyy-MM-dd HH:mm}")</span>
+                    <button type="submit" class="btn btn-danger se-btn">Save medical profile</button>
+                </div>
+            </form>
         </div>
     </div>
 
