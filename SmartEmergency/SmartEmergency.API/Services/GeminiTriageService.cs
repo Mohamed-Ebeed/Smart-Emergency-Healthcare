@@ -117,8 +117,25 @@ public sealed class GeminiTriageService : IAiTriageService
             var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Gemini triage failed with HTTP status {StatusCode}.", (int)response.StatusCode);
-                return Unavailable("The AI service is temporarily unavailable. The emergency request has not been changed; continue with normal operator review.");
+                var providerError = TryGetProviderError(responseBody);
+                _logger.LogWarning(
+                    "Gemini triage failed. HTTP {StatusCode}; provider error: {ProviderError}",
+                    (int)response.StatusCode,
+                    providerError ?? "No provider error message was returned.");
+
+                var userMessage = response.StatusCode switch
+                {
+                    System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden =>
+                        "Gemini rejected the API key or its permissions. Check the Gemini API key in SmartEmergency.API User Secrets.",
+                    System.Net.HttpStatusCode.TooManyRequests =>
+                        "Gemini rate limit or quota reached. Check the API quota and try again later.",
+                    System.Net.HttpStatusCode.BadRequest =>
+                        "Gemini rejected the request. Check the API model and request configuration; the detailed reason is in the API Output log.",
+                    _ =>
+                        "Gemini is temporarily unavailable. The detailed provider error is in the API Output log."
+                };
+
+                return Unavailable(userMessage + " The emergency request has not been changed.");
             }
 
             var generatedText = ExtractInteractionText(responseBody);
@@ -187,8 +204,37 @@ public sealed class GeminiTriageService : IAiTriageService
         catch (JsonException ex)
         {
             _logger.LogWarning(ex, "Gemini returned an invalid response for request {RequestId}.", requestId);
-            return Unavailable("The AI service returned an invalid response. The emergency request has not been changed; continue with normal operator review.");
+            return Unavailable("The AI service returned an invalid response. Check the API Output log for details. The emergency request has not been changed.");
         }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Unexpected error during Gemini triage for request {RequestId}.", requestId);
+            return Unavailable("AI analysis could not be completed because of an internal API error. Check the API Output log. The emergency request has not been changed.");
+        }
+    }
+
+    private static string? TryGetProviderError(string responseBody)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            if (document.RootElement.TryGetProperty("error", out var error) &&
+                error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("message", out var message) &&
+                message.ValueKind == JsonValueKind.String)
+            {
+                var value = message.GetString();
+                return string.IsNullOrWhiteSpace(value)
+                    ? null
+                    : value.Length <= 500 ? value : value[..500];
+            }
+        }
+        catch (JsonException)
+        {
+            // Do not log an unstructured provider response.
+        }
+
+        return null;
     }
 
     private static AiTriageResultDto Unavailable(string message) =>
