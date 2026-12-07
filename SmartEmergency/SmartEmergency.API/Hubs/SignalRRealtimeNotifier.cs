@@ -127,13 +127,19 @@ public class SignalRRealtimeNotifier : IRealtimeNotifier
 public class SignalRNotificationSender : INotificationSender
 {
     private readonly IHubContext<EmergencyHub> _hub;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<SignalRNotificationSender> _logger;
 
     public SignalRNotificationSender(
         IHubContext<EmergencyHub> hub,
+        IHttpClientFactory httpClientFactory,
+        IConfiguration configuration,
         ILogger<SignalRNotificationSender> logger)
     {
         _hub = hub;
+        _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -144,26 +150,87 @@ public class SignalRNotificationSender : INotificationSender
         NotificationChannel channel,
         CancellationToken cancellationToken = default)
     {
-        if (channel != NotificationChannel.InApp)
-            return false;
+        if (channel == NotificationChannel.InApp)
+            return await SendInAppAsync(recipient, title, message, cancellationToken);
 
+        if (channel == NotificationChannel.SMS)
+            return await SendSmsAsync(recipient, $"{title}: {message}", cancellationToken);
+
+        // Email is not reported as sent until an email provider is configured.
+        return false;
+    }
+
+    private async Task<bool> SendInAppAsync(
+        string recipient, string title, string message, CancellationToken ct)
+    {
         try
         {
-            await _hub.Clients
-                .User(recipient)
-                .SendAsync(
-                    "Notification",
-                    new { title, message },
-                    cancellationToken);
-
+            await _hub.Clients.User(recipient)
+                .SendAsync("Notification", new { title, message }, ct);
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(
-                ex,
-                "In-app notification was not sent.");
+            _logger.LogWarning(ex, "In-app notification was not sent.");
+            return false;
+        }
+    }
 
+    private async Task<bool> SendSmsAsync(string recipient, string message, CancellationToken ct)
+    {
+        var accountSid = _configuration["Twilio:AccountSid"];
+        var authToken = _configuration["Twilio:AuthToken"];
+        var fromNumber = _configuration["Twilio:FromNumber"];
+
+        if (string.IsNullOrWhiteSpace(accountSid) ||
+            string.IsNullOrWhiteSpace(authToken) ||
+            string.IsNullOrWhiteSpace(fromNumber))
+        {
+            _logger.LogWarning("SMS was not sent because Twilio credentials are not configured.");
+            return false;
+        }
+
+        var normalizedPhone = recipient.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(normalizedPhone, @"^\+[1-9]\d{7,14}$"))
+        {
+            _logger.LogWarning("SMS was not sent because the recipient phone number is not in E.164 format.");
+            return false;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"https://api.twilio.com/2010-04-01/Accounts/{Uri.EscapeDataString(accountSid)}/Messages.json");
+
+            var credentials = Convert.ToBase64String(
+                System.Text.Encoding.ASCII.GetBytes($"{accountSid}:{authToken}"));
+            request.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", credentials);
+
+            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["To"] = normalizedPhone,
+                ["From"] = fromNumber,
+                ["Body"] = message
+            });
+
+            using var client = _httpClientFactory.CreateClient();
+            using var response = await client.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var providerResponse = await response.Content.ReadAsStringAsync(ct);
+                _logger.LogWarning(
+                    "Twilio rejected an SMS request with status {StatusCode}. Provider response: {ProviderResponse}",
+                    (int)response.StatusCode, providerResponse);
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogWarning(ex, "SMS provider request failed.");
             return false;
         }
     }
