@@ -1,0 +1,82 @@
+@using SmartEmergency.Web.ViewModels.EmergencyRequest
+@model EmergencyRequestListViewModel
+@{
+    ViewData["Title"] = "My emergency requests";
+}
+
+<div class="se-page-head se-fade">
+    <div>
+    <div class="se-eyebrow">Patient</div>
+        <h1 class="h2 fw-bold mb-1">My emergency requests</h1>
+        <p class="text-muted mb-0">Follow every request you sent and its current status.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-danger se-btn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New request</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.Requests.Count == 0)
+{
+    <div class="card se-card border-0"><div class="card-body p-4">
+        <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><p class="mb-0">You have not sent any emergency requests yet.</p>
+            <a asp-action="Create" class="btn btn-danger se-btn mt-2">Send a request now</a></div>
+    </div></div>
+}
+else
+{
+    <div class="card se-card border-0 se-fade"><div class="card-body p-2">
+    <div class="table-responsive">
+        <table class="table align-middle se-table mb-0">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Emergency type</th>
+                    <th scope="col">Priority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Address</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Requests)
+                {
+                    <tr>
+                        <td>@item.EmergencyRequestId</td>
+                        <td>@item.EmergencyTypeName</td>
+                        <td>
+                            <span class="badge rounded-pill @item.PriorityBadgeClass">@item.PriorityText</span>
+                        </td>
+                        <td>
+                            <span class="badge rounded-pill @item.StatusBadgeClass">@item.StatusText</span>
+                        </td>
+                        <td>@item.CreatedAt.ToLocalTime().ToString("g")</td>
+                        <td>
+                            @(string.IsNullOrWhiteSpace(item.AddressText) ? "-" : item.AddressText)
+                        </td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@item.EmergencyRequestId"
+                               class="btn btn-sm btn-outline-danger">Details</a>
+
+                            @if (item.CanCancel)
+                            {
+                                <form asp-action="Cancel" asp-route-id="@item.EmergencyRequestId"
+                                      method="post" class="d-inline"
+                                      onsubmit="return confirm('Cancel this emergency request?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        Cancel
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    </div></div>
+}

@@ -1,0 +1,149 @@
+@using SmartEmergency.Web.ViewModels.Hospital
+@model HospitalAssignmentDetailsViewModel
+@{
+    ViewData["Title"] = "Assignment Details";
+}
+
+<div class="se-page-head se-fade">
+    <div>
+        <div class="se-eyebrow">Hospital staff</div>
+        <h1 class="h2 fw-bold mb-1">Emergency Request #@Model.RequestId</h1>
+        <p class="text-muted mb-0">Request details, hospital answers and the ambulance.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-secondary" asp-action="Assignments" asp-route-requestId="@Model.RequestId"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Back</a></div>
+</div>
+
+@if (Model.LoadError is not null)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span>@Model.LoadError</span></div>
+    <a class="btn btn-outline-secondary" asp-action="Assignments">Back</a>
+}
+
+@if (Model.LoadError is null)
+{
+<div>
+    @* ============ Request details ============ *@
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-danger"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span><span class="fw-semibold">Request details</span><span class="badge rounded-pill bg-danger-subtle text-danger-emphasis ms-auto">@Model.RequestStatus</span></div>
+        <div class="card-body p-4">
+            <dl class="row mb-0 se-dl">
+                <dt class="col-sm-3">Emergency type</dt><dd class="col-sm-9">@(Model.EmergencyType ?? "-")</dd>
+                <dt class="col-sm-3">Priority</dt><dd class="col-sm-9">@(Model.Priority ?? "-")</dd>
+                <dt class="col-sm-3">Description</dt><dd class="col-sm-9">@(Model.Description ?? "-")</dd>
+                <dt class="col-sm-3">Address</dt><dd class="col-sm-9">@(Model.AddressText ?? "-")</dd>
+                <dt class="col-sm-3">Location</dt>
+                <dd class="col-sm-9">@(Model.Latitude.HasValue && Model.Longitude.HasValue ? $"{Model.Latitude}, {Model.Longitude}" : "-")</dd>
+                <dt class="col-sm-3">Created</dt><dd class="col-sm-9">@Model.CreatedAt.ToString("yyyy-MM-dd HH:mm")</dd>
+            </dl>
+        </div>
+    </div>
+
+    @* ============ Hospital assignments + accept / reject ============ *@
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head"><span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg></span><span class="fw-semibold">Hospital assignments</span></div>
+        <div class="card-body p-4">
+            @if (Model.Assignments.Count == 0)
+            {
+                <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 7v6M9 10h6M10 21v-4h4v4"/></svg><p class="mb-0">This request has not been sent to any hospital yet.</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle se-table">
+                        <thead><tr><th>Hospital</th><th>Status</th><th>Sent at</th><th>Responded at</th><th>Rejection reason / notes</th></tr></thead>
+                        <tbody>
+                        @foreach (var a in Model.Assignments)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@a.HospitalName</td>
+                                <td><span class="badge rounded-pill @a.BadgeClass">@a.StatusText</span></td>
+                                <td>@a.AssignedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(a.RespondedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                                <td>@(a.ResponseNotes ?? "-")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (Model.PendingAssignment is { } pending)
+            {
+                <div class="se-respond mt-3">
+                <h2 class="h6 fw-bold">Respond for @pending.HospitalName</h2>
+                <form asp-action="Respond" method="post" id="respondForm">
+                    <input type="hidden" name="AssignmentId" value="@pending.AssignmentId" />
+                    <input type="hidden" name="RequestId" value="@Model.RequestId" />
+                    <div class="mb-2">
+                        <label class="form-label" for="Notes">Notes (required when rejecting)</label>
+                        <textarea class="form-control" id="Notes" name="Notes" rows="2" maxlength="500"></textarea>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" name="Accept" value="true" class="btn btn-success px-4" data-loading-text="Please wait..."><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg> Accept</button>
+                        <button type="submit" name="Accept" value="false" class="btn btn-outline-danger px-4" data-loading-text="Please wait..."><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Reject</button>
+                    </div>
+                </form>
+                </div>
+            }
+        </div>
+    </div>
+
+    @* ============ Ambulance + paramedic ============ *@
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head">
+            <span class="se-head-icon se-soft-warning"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg></span><span class="fw-semibold">Ambulance &amp; paramedic</span>
+            @if (Model.CanAssignAmbulance)
+            {
+                <a class="btn btn-sm btn-danger se-btn ms-auto" asp-action="AssignAmbulance" asp-route-requestId="@Model.RequestId">Assign ambulance</a>
+            }
+        </div>
+        <div class="card-body p-4">
+            @if (Model.AmbulanceAssignments.Count == 0)
+            {
+                @if (Model.AcceptedAssignment is null)
+                {
+                    <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg><p class="mb-0">An ambulance can be assigned only after the hospital accepts this request.</p></div>
+                }
+                else
+                {
+                    <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg><p class="mb-0">No ambulance has been assigned yet.</p></div>
+                }
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle se-table mb-0">
+                        <thead><tr><th>Ambulance</th><th>Paramedic</th><th>Status</th><th>Assigned at</th><th>Completed at</th></tr></thead>
+                        <tbody>
+                        @foreach (var x in Model.AmbulanceAssignments)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@x.VehicleNumber</td>
+                                <td>@x.ParamedicName (#@x.ParamedicId)</td>
+                                <td><span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis">@x.StatusText</span></td>
+                                <td>@x.AssignedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@(x.CompletedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+</div>
+}
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('form').forEach(function (f) {
+            f.addEventListener('submit', function () {
+                var b = f.querySelectorAll('button[type=submit][data-loading-text]');
+                setTimeout(function () {
+                    b.forEach(function (x) { x.disabled = true; x.textContent = x.getAttribute('data-loading-text'); });
+                }, 0);
+            });
+        });
+    </script>
+}

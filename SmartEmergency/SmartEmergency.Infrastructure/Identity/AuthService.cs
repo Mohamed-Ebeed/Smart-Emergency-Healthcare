@@ -334,5 +334,29 @@ namespace SmartEmergency.Infrastructure.Identity
                 return result;
             }
         }
+        public async Task<List<UserDto>> GetUsersAsync()
+        {
+            var users = await _userManager.Users
+                .AsNoTracking()
+                .ToListAsync();
+
+            var result = new List<UserDto>();
+
+            foreach (var user in users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+
+                result.Add(new UserDto
+                {
+                    Id = user.Id,
+                    FullName = user.FullName,
+                    Email = user.Email ?? string.Empty,
+                    PhoneNumber = user.PhoneNumber ?? string.Empty,
+                    Role = roles.FirstOrDefault() ?? string.Empty
+                });
+            }
+
+            return result;
+        }
     }
 }

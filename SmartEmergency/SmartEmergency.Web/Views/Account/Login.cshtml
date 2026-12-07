@@ -18,6 +18,10 @@
     <div class="col-lg-5 offset-lg-1">
         <div class="card border-0 se-card se-form-card p-4 p-lg-5 se-fade" style="animation-delay:.1s">
             <h1 class="h3 fw-bold mb-1">Login</h1>
+            @if (TempData["Error"] is string externalLoginError)
+            {
+                <div class="alert alert-warning py-2 mt-3" role="alert">@externalLoginError</div>
+            }
             <p class="text-muted mb-4">Welcome back, login to continue.</p>
 
         <form method="post" asp-controller="Account" asp-action="Login">
@@ -48,6 +52,17 @@
 
             <button class="btn btn-danger btn-lg w-100 se-btn" type="submit">Login</button>
         </form>
+
+        @if (ViewBag.GoogleLoginEnabled == true)
+        {
+            <div class="text-center text-muted small my-3">or continue with</div>
+            <form asp-controller="Account" asp-action="ExternalLogin" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="provider" value="Google" />
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                <button class="btn btn-outline-dark w-100" type="submit">Continue with Google</button>
+            </form>
+        }
 
             <p class="text-center text-muted mt-4 mb-0">Don't have an account? <a asp-controller="Account" asp-action="Register" class="fw-semibold text-danger">Register now</a></p>
         </div>

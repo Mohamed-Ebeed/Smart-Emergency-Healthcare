@@ -1,0 +1,116 @@
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "Ambulance Tracking";
+
+    var trackingData = ViewBag.TrackingData as string ?? "[]";
+    var hubUrl = ViewBag.HubUrl as string ?? "";
+    var accessToken = ViewBag.AccessToken as string ?? "";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <a asp-action="Requests" class="small text-decoration-none">
+            &larr; Back to requests
+        </a>
+
+        <h1 class="h2 fw-bold mt-2 mb-1">Ambulance Tracking</h1>
+
+        <p class="text-muted mb-0">
+            Current ambulance locations and live status updates.
+        </p>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span id="tracking-connection" class="badge text-bg-secondary">
+            Connecting…
+        </span>
+
+        <button id="tracking-refresh" type="button"
+                class="btn btn-outline-primary btn-sm">
+            Refresh locations
+        </button>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card se-card border-0 overflow-hidden">
+            <div class="card-body p-0">
+                <div id="ambulance-map"
+                     style="height:560px; min-height:360px;"
+                     role="region"
+                     aria-label="Map showing ambulance locations">
+                </div>
+            </div>
+        </div>
+
+        <p class="small text-muted mt-2 mb-0">
+            Only ambulances with a valid GPS location appear on the map.
+            The list also includes vehicles whose GPS location has not
+            been shared yet.
+        </p>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card se-card border-0">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 fw-bold mb-0">Ambulances</h2>
+                    <span id="ambulance-count" class="badge text-bg-light">0</span>
+                </div>
+
+                <div id="ambulance-list" class="d-grid gap-3">
+                    <p class="text-muted small mb-0">
+                        Loading ambulance data…
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card se-card border-0 mt-3">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold">Map legend</h2>
+
+                <div class="small text-muted d-flex flex-column gap-2">
+                    <span>
+                        <span class="d-inline-block rounded-circle bg-success me-2"
+                              style="width:9px;height:9px;"></span>
+                        Available
+                    </span>
+
+                    <span>
+                        <span class="d-inline-block rounded-circle bg-warning me-2"
+                              style="width:9px;height:9px;"></span>
+                        Busy
+                    </span>
+
+                    <span>
+                        <span class="d-inline-block rounded-circle bg-secondary me-2"
+                              style="width:9px;height:9px;"></span>
+                        Offline / other
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+
+    <script>
+        window.operatorTrackingConfig = {
+            initialAmbulances: @Html.Raw(trackingData),
+            hubUrl: @Html.Raw(JsonSerializer.Serialize(hubUrl)),
+            accessToken: @Html.Raw(JsonSerializer.Serialize(accessToken))
+                };
+    </script>
+
+    <script src="~/js/operator-tracking.js" asp-append-version="true"></script>
+}

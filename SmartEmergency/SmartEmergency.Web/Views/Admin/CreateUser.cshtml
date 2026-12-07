@@ -1,0 +1,128 @@
+﻿@model SmartEmergency.Application.Auth.DTOs.CreateUserDto
+
+@{
+    ViewData["Title"] = "Create User";
+}
+
+<div class="se-hero se-hero-soft rounded-4 p-4 mb-4">
+    <h1 class="h2 fw-bold mb-2">Create User</h1>
+    <p class="text-muted mb-0">
+        Create a new staff account for the system.
+    </p>
+</div>
+
+<div class="card se-card border-0">
+    <div class="card-body p-4">
+
+        <form asp-action="CreateUser" method="post">
+
+            <div asp-validation-summary="All"
+                 class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label">Full Name</label>
+                <input asp-for="FullName" class="form-control" />
+                <span asp-validation-for="FullName" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">Email</label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label">Password</label>
+                <input asp-for="Password" type="password" class="form-control" />
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="PhoneNumber" class="form-label">Phone Number</label>
+                <input asp-for="PhoneNumber" class="form-control" />
+                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Role" class="form-label">Role</label>
+                <select asp-for="Role" id="roleSelect" class="form-select">
+                    <option value="">Select Role</option>
+                    <option value="Operator">Operator</option>
+                    <option value="Paramedic">Paramedic</option>
+                    <option value="HospitalStaff">Hospital Staff</option>
+                    <option value="Doctor">Doctor</option>
+                </select>
+                <span asp-validation-for="Role" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3" id="hospitalField">
+                <label asp-for="HospitalId" class="form-label">Hospital ID</label>
+                <input asp-for="HospitalId" type="number" class="form-control" />
+                <span asp-validation-for="HospitalId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3" id="departmentField">
+                <label asp-for="DepartmentId" class="form-label">Department ID</label>
+                <input asp-for="DepartmentId" type="number" class="form-control" />
+                <span asp-validation-for="DepartmentId" class="text-danger"></span>
+            </div>
+
+            <div class="mb-3" id="specializationField">
+                <label asp-for="Specialization" class="form-label">Specialization</label>
+                <input asp-for="Specialization" class="form-control" />
+                <span asp-validation-for="Specialization" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-danger">
+                Create User
+            </button>
+
+            <a asp-action="Users" class="btn btn-outline-secondary ms-2">
+                Cancel
+            </a>
+
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const roleSelect = document.getElementById("roleSelect");
+
+        const hospitalField = document.getElementById("hospitalField");
+        const departmentField = document.getElementById("departmentField");
+        const specializationField = document.getElementById("specializationField");
+
+        const hospitalInput = document.getElementById("HospitalId");
+        const departmentInput = document.getElementById("DepartmentId");
+        const specializationInput = document.getElementById("Specialization");
+
+        function updateRoleFields() {
+            const role = roleSelect.value;
+
+            const showHospital =
+                role === "Paramedic" || role === "HospitalStaff";
+
+            const showDoctorFields = role === "Doctor";
+
+            hospitalField.style.display = showHospital ? "block" : "none";
+            departmentField.style.display = showDoctorFields ? "block" : "none";
+            specializationField.style.display = showDoctorFields ? "block" : "none";
+
+            if (!showHospital) {
+                hospitalInput.value = "";
+            }
+
+            if (!showDoctorFields) {
+                departmentInput.value = "";
+                specializationInput.value = "";
+            }
+        }
+
+        roleSelect.addEventListener("change", updateRoleFields);
+
+        updateRoleFields();
+    </script>
+}

@@ -1,0 +1,72 @@
+@using SmartEmergency.Web.ViewModels.Paramedic
+@model ParamedicDashboardViewModel
+@{
+    ViewData["Title"] = "Paramedic dashboard";
+}
+
+<div class="se-page-head se-fade">
+    <div>
+    <div class="se-eyebrow">Paramedic</div>
+        <h1 class="h2 fw-bold mb-1">Paramedic dashboard</h1>
+        <p class="text-muted mb-0">Your emergency assignments. Open one to update the status and location.</p>
+    </div>
+    <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis px-3 py-2">Active assignments</span>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+@if (Model.Assignments.Count == 0)
+{
+    <div class="card se-card border-0"><div class="card-body p-4">
+        <div class="se-empty"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h11v10H2zM13 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/><path d="M7.5 9.5v4M5.5 11.5h4"/></svg><p class="mb-0">You have no active emergency assignments right now.</p></div>
+    </div></div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model.Assignments)
+        {
+            <div class="col-md-6 col-xl-4">
+                <div class="card se-card se-hover border-0 h-100 se-fade">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h2 class="h5 mb-0">@item.EmergencyTypeName</h2>
+                            <span class="badge rounded-pill @item.PriorityBadgeClass">@item.PriorityText</span>
+                        </div>
+
+                        <div class="mb-2">
+                            <span class="badge rounded-pill @item.RequestStatusBadgeClass">@item.RequestStatusText</span>
+                            <span class="badge rounded-pill @item.AssignmentStatusBadgeClass">
+                                Assignment: @item.AssignmentStatusText
+                            </span>
+                        </div>
+
+                        <p class="mb-1"><strong>Request:</strong> #@item.EmergencyRequestId</p>
+                        <p class="mb-1"><strong>Ambulance:</strong> @item.VehicleNumber</p>
+                        <p class="mb-1">
+                            <strong>Address:</strong>
+                            @(string.IsNullOrWhiteSpace(item.AddressText) ? "Not provided" : item.AddressText)
+                        </p>
+                        <p class="mb-0 text-muted small">
+                            Assigned @item.AssignedAt.ToLocalTime().ToString("g")
+                        </p>
+
+                        @if (!string.IsNullOrWhiteSpace(item.LoadWarning))
+                        {
+                            <div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+                                @item.LoadWarning
+                            </div>
+                        }
+                    </div>
+                    <div class="card-footer bg-transparent border-0 px-4 pb-4 pt-0">
+                        <a asp-action="AssignmentDetails" asp-route-assignmentId="@item.AssignmentId"
+                           class="btn btn-sm btn-danger se-btn">Open assignment</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

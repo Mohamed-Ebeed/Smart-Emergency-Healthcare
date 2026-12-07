@@ -1,0 +1,174 @@
+@using SmartEmergency.Application.EmergencyRequests.DTOs
+@using SmartEmergency.Domain.Enums
+@using SmartEmergency.Web.ViewModels.Operator
+@model EmergencyRequestDto
+@{
+    ViewData["Title"] = $"Request #{Model.EmergencyRequestId}";
+    var ambulanceAssignments = ViewBag.AmbulanceAssignments as List<AmbulanceAssignmentDto>
+        ?? new List<AmbulanceAssignmentDto>();
+    var activeAmbulanceAssignment = ambulanceAssignments
+        .FirstOrDefault(a => a.AssignmentStatus == AssignmentStatus.Accepted && a.CompletedAt == null);
+    var hospitalAssignments = ViewBag.HospitalAssignments as List<HospitalAssignmentDto>
+        ?? new List<HospitalAssignmentDto>();
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <a asp-action="Requests" class="small text-decoration-none">&larr; Back to requests</a>
+        <h1 class="h2 fw-bold mt-2 mb-1">Emergency Request #@Model.EmergencyRequestId</h1>
+        <p class="text-muted mb-0">Review case information and coordinate hospital assignment.</p>
+    </div>
+    <span class="badge rounded-pill text-bg-light border px-3 py-2">@Model.CurrentStatus</span>
+</div>
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card se-card border-0 h-100">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-4">Case information</h2>
+                <div class="row g-4">
+                    <div class="col-sm-6"><div class="small text-muted">Emergency type</div><div class="fw-semibold">@(Model.EmergencyTypeName ?? "Not specified")</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Priority</div><div class="fw-semibold">@(Model.Priority?.ToString() ?? "Not assigned")</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Patient reference</div><div class="fw-semibold">#@Model.PatientId</div></div>
+                    <div class="col-sm-6"><div class="small text-muted">Created</div><div class="fw-semibold">@Model.CreatedAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</div></div>
+                    <div class="col-12"><div class="small text-muted">Address</div><div class="fw-semibold">@(Model.AddressText ?? "No address provided")</div></div>
+                    <div class="col-12"><div class="small text-muted">Description</div><p class="mb-0">@(Model.Description ?? "No description provided.")</p></div>
+                    @if (Model.Latitude.HasValue && Model.Longitude.HasValue)
+                    {
+                        <div class="col-12"><div class="small text-muted">Coordinates</div><div class="fw-semibold">@Model.Latitude, @Model.Longitude</div></div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card se-card border-0 mb-3">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Ambulance assignment</h2>
+                @if (activeAmbulanceAssignment is not null)
+                {
+                    <div class="mb-3">
+                        <div class="small text-muted">Ambulance</div>
+                        <div class="fw-semibold">@activeAmbulanceAssignment.VehicleNumber</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="small text-muted">Paramedic</div>
+                        <div class="fw-semibold">@activeAmbulanceAssignment.ParamedicName</div>
+                        <div class="small text-muted">ID: @activeAmbulanceAssignment.ParamedicId</div>
+                    </div>
+                    <div>
+                        <div class="small text-muted">Assignment status</div>
+                        <span class="badge rounded-pill text-bg-success">@activeAmbulanceAssignment.AssignmentStatus</span>
+                    </div>
+                }
+                else
+                {
+                    <p class="small text-muted mb-0">No active ambulance and paramedic assignment is available for this request yet.</p>
+                }
+            </div>
+        </div>
+        <div class="card se-card border-0 mb-3">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-2">AI-assisted triage</h2>
+                <p class="small text-muted">Generate advisory suggestions for emergency type, priority, and department. Only the description is sent after basic identifier filtering; do not include names, phone numbers, or addresses. A qualified staff member must review the suggestions. The request itself will not be changed.</p>
+                <form asp-action="AnalyzeWithAi" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                    <button type="submit" class="btn btn-outline-primary w-100">Analyze with Gemini AI</button>
+                </form>
+                @if (ViewBag.AiTriageResult is AiTriageViewModel ai)
+                {
+                    <hr />
+                    @if (ai.Available)
+                    {
+                        <div class="small text-muted mb-2">AI suggestions — pending human review</div>
+                        <div class="mb-2"><span class="text-muted">Emergency type:</span> <strong>@(ai.SuggestedEmergencyType ?? "No match suggested")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Priority:</span> <strong>@(ai.SuggestedPriority?.ToString() ?? "Not available")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Department:</span> <strong>@(ai.SuggestedDepartment ?? "No match suggested")</strong></div>
+                        <div class="mb-2"><span class="text-muted">Confidence:</span> <strong>@(ai.ConfidenceScore.HasValue ? ai.ConfidenceScore.Value.ToString("P0") : "Not available")</strong></div>
+                        <p class="small mb-2">@ai.ReasoningSummary</p>
+                        @if (ai.SuggestedEmergencyTypeId.HasValue &&
+                             ai.SuggestedPriority.HasValue &&
+                             ai.SuggestedDepartmentId.HasValue &&
+                             (Model.CurrentStatus == RequestStatus.Submitted ||
+                              Model.CurrentStatus == RequestStatus.Confirmed))
+                        {
+                            <form asp-action="ApproveAiSuggestions" method="post"
+                                  onsubmit="return confirm('Apply the AI suggestions to this emergency request? The operator review will be recorded.');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                                <input type="hidden" name="aiTriageResultId" value="@ai.AITriageResultId" />
+                                <button type="submit" class="btn btn-success w-100">
+                                    Approve &amp; Apply Suggestions
+                                </button>
+                            </form>
+                        }
+                        else if (Model.CurrentStatus != RequestStatus.Submitted &&
+                                 Model.CurrentStatus != RequestStatus.Confirmed)
+                        {
+                            <p class="small text-muted mb-0">Suggestions cannot be applied after hospital coordination has started.</p>
+                        }
+                        else
+                        {
+                            <p class="small text-warning mb-0">This result is incomplete and cannot be applied. Run the analysis again.</p>
+                        }
+                    }
+                    <p class="small text-muted mt-2 mb-0">@ai.Message</p>
+                }
+                else if (ViewBag.AiTriageMessage is string aiMessage)
+                {
+                    <p class="small text-warning mt-3 mb-0">@aiMessage</p>
+                }
+            </div>
+        </div>
+        <div class="card se-card border-0 mb-3">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">Hospital coordination</h2>
+                @foreach (var assignment in hospitalAssignments.Where(a => a.AssignmentStatus is AssignmentStatus.Pending or AssignmentStatus.Accepted))
+                {
+                    <div class="border rounded p-2 mb-2">
+                        <div class="small text-muted">Hospital assignment</div>
+                        <div class="fw-semibold">@assignment.HospitalName</div>
+                        <div class="small mb-2">Status: @assignment.AssignmentStatus</div>
+                        <form asp-action="CancelHospitalAssignment" method="post" onsubmit="return confirm('Cancel this hospital assignment?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="assignmentId" value="@assignment.EmergencyHospitalAssignmentId" />
+                            <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger w-100">Cancel hospital assignment</button>
+                        </form>
+                    </div>
+                }
+                @if (Model.CurrentStatus == RequestStatus.Submitted)
+                {
+                    <p class="small text-muted">Review the submitted emergency request and confirm it before contacting a hospital.</p>
+                    <form asp-action="ChangeStatus" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                        <input type="hidden" name="newStatus" value="Confirmed" />
+                        <button type="submit" class="btn btn-success w-100">Confirm request</button>
+                    </form>
+                }
+                else if (Model.CurrentStatus == RequestStatus.Confirmed ||
+                         Model.CurrentStatus == RequestStatus.SentToHospital)
+                {
+                    <p class="small text-muted">Ask the API to select and contact the next suitable hospital based on the request and current availability.</p>
+                    <form asp-action="SendToNextHospital" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                        <button type="submit" class="btn btn-primary w-100">Send to next suitable hospital</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="small text-muted">Hospital coordination is unavailable for a request in the current status.</p>
+                }
+            </div>
+        </div>
+        <div class="card se-card border-0">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold">Timeline</h2>
+                <div class="small text-muted">Picked up</div><div class="mb-3">@(Model.PickedUpAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+                <div class="small text-muted">Arrived at hospital</div><div class="mb-3">@(Model.ArrivedAtHospitalAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+                <div class="small text-muted">Closed</div><div>@(Model.ClosedAt?.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") ?? "Not yet")</div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -335,6 +335,58 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .ToListAsync(ct);
     }
 
+    public async Task<List<HospitalAssignmentDto>> GetMyHospitalAssignmentsAsync(
+        string hospitalStaffUserId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(hospitalStaffUserId))
+            throw new ArgumentException("Hospital staff user ID is required.");
+
+        var hospitalId = await GetHospitalStaffHospitalIdAsync(
+            hospitalStaffUserId, ct);
+
+        return await _db.EmergencyHospitalAssignments
+            .AsNoTracking()
+            .Where(a => a.HospitalId == hospitalId)
+            .OrderByDescending(a => a.AssignedAt)
+            .Select(ToHospitalAssignmentDto)
+            .ToListAsync(ct);
+    }
+
+    public async Task CancelHospitalAssignmentAsync(
+        long assignmentId,
+        CancellationToken ct = default)
+    {
+        var assignment = await _db.EmergencyHospitalAssignments
+            .Include(a => a.EmergencyRequest)
+            .FirstOrDefaultAsync(a => a.EmergencyHospitalAssignmentId == assignmentId, ct)
+            ?? throw new KeyNotFoundException("Hospital assignment not found.");
+
+        if (assignment.AssignmentStatus is not (AssignmentStatus.Pending or AssignmentStatus.Accepted))
+            throw new InvalidOperationException("Only pending or accepted hospital assignments can be cancelled.");
+
+        var hasActiveAmbulance = await _db.AmbulanceAssignments.AnyAsync(a =>
+            a.EmergencyRequestId == assignment.EmergencyRequestId &&
+            a.CompletedAt == null &&
+            a.AssignmentStatus == AssignmentStatus.Accepted, ct);
+        if (hasActiveAmbulance)
+            throw new InvalidOperationException("The hospital assignment cannot be cancelled while an ambulance is actively assigned.");
+
+        assignment.AssignmentStatus = AssignmentStatus.Cancelled;
+        assignment.RespondedAt = DateTime.UtcNow;
+        assignment.ResponseNotes = "Cancelled by emergency operator.";
+        await _db.SaveChangesAsync(ct);
+
+        await TryPostCommitActionAsync(
+            () => _realtime.HospitalAssignmentChangedAsync(
+                assignment.HospitalId,
+                assignment.EmergencyRequestId,
+                assignment.EmergencyHospitalAssignmentId,
+                assignment.AssignmentStatus,
+                ct),
+            $"Publish cancelled hospital assignment {assignment.EmergencyHospitalAssignmentId}");
+    }
+
     public async Task<NextHospitalDto> GetNextHospitalAsync(
         long requestId,
         CancellationToken ct = default)
@@ -428,8 +480,6 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             operatorUserId,
             ct);
     }
-
-
 
     public async Task<AmbulanceAssignmentDto> AssignAmbulanceAsync(
         long requestId,
@@ -616,8 +666,6 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             ct);
     }
 
-
-
     public async Task<List<AmbulanceAssignmentDto>> GetAmbulanceAssignmentsAsync(
         long requestId,
         string userId,
@@ -718,6 +766,25 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .OrderByDescending(a => a.AssignedAt)
             .Select(ToAmbulanceAssignmentDto)
             .ToListAsync(ct);
+    }
+
+    public async Task<bool> HasActiveParamedicAssignmentForPatientAsync(
+        int patientId,
+        string paramedicUserId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(paramedicUserId))
+            return false;
+
+        return await _db.AmbulanceAssignments
+            .AsNoTracking()
+            .AnyAsync(a =>
+                a.EmergencyRequest.PatientId == patientId &&
+                a.Paramedic.UserId == paramedicUserId &&
+                a.Paramedic.IsActive &&
+                a.CompletedAt == null &&
+                a.AssignmentStatus == AssignmentStatus.Accepted,
+                ct);
     }
 
     public async Task EnsureCanViewRequestAsync(

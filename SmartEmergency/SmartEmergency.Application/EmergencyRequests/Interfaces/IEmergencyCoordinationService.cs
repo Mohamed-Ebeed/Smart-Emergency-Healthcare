@@ -41,6 +41,14 @@ public interface IEmergencyCoordinationService
         string userRole,
         CancellationToken ct = default);
 
+    Task<List<HospitalAssignmentDto>> GetMyHospitalAssignmentsAsync(
+        string hospitalStaffUserId,
+        CancellationToken ct = default);
+
+    Task CancelHospitalAssignmentAsync(
+        long assignmentId,
+        CancellationToken ct = default);
+
     Task<NextHospitalDto> GetNextHospitalAsync(
         long requestId,
         CancellationToken ct = default);
@@ -70,6 +78,11 @@ public interface IEmergencyCoordinationService
         CancellationToken ct = default);
 
     Task<List<AmbulanceAssignmentDto>> GetMyAmbulanceAssignmentsAsync(
+        string paramedicUserId,
+        CancellationToken ct = default);
+
+    Task<bool> HasActiveParamedicAssignmentForPatientAsync(
+        int patientId,
         string paramedicUserId,
         CancellationToken ct = default);
 }
