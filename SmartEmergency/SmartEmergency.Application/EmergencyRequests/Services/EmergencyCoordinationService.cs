@@ -353,6 +353,40 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
             .ToListAsync(ct);
     }
 
+    public async Task CancelHospitalAssignmentAsync(
+        long assignmentId,
+        CancellationToken ct = default)
+    {
+        var assignment = await _db.EmergencyHospitalAssignments
+            .Include(a => a.EmergencyRequest)
+            .FirstOrDefaultAsync(a => a.EmergencyHospitalAssignmentId == assignmentId, ct)
+            ?? throw new KeyNotFoundException("Hospital assignment not found.");
+
+        if (assignment.AssignmentStatus is not (AssignmentStatus.Pending or AssignmentStatus.Accepted))
+            throw new InvalidOperationException("Only pending or accepted hospital assignments can be cancelled.");
+
+        var hasActiveAmbulance = await _db.AmbulanceAssignments.AnyAsync(a =>
+            a.EmergencyRequestId == assignment.EmergencyRequestId &&
+            a.CompletedAt == null &&
+            a.AssignmentStatus == AssignmentStatus.Accepted, ct);
+        if (hasActiveAmbulance)
+            throw new InvalidOperationException("The hospital assignment cannot be cancelled while an ambulance is actively assigned.");
+
+        assignment.AssignmentStatus = AssignmentStatus.Cancelled;
+        assignment.RespondedAt = DateTime.UtcNow;
+        assignment.ResponseNotes = "Cancelled by emergency operator.";
+        await _db.SaveChangesAsync(ct);
+
+        await TryPostCommitActionAsync(
+            () => _realtime.HospitalAssignmentChangedAsync(
+                assignment.HospitalId,
+                assignment.EmergencyRequestId,
+                assignment.EmergencyHospitalAssignmentId,
+                assignment.AssignmentStatus,
+                ct),
+            $"Publish cancelled hospital assignment {assignment.EmergencyHospitalAssignmentId}");
+    }
+
     public async Task<NextHospitalDto> GetNextHospitalAsync(
         long requestId,
         CancellationToken ct = default)

@@ -253,6 +253,20 @@ public class EmergencyRequestsController : ControllerBase
             User.IsInRole(Roles.Admin),
             ct));
 
+    [HttpPost("hospital-assignments/{assignmentId:long}/cancel")]
+    [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
+    [EndpointSummary("Cancel a pending or accepted hospital assignment")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CancelHospitalAssignment(
+        long assignmentId,
+        CancellationToken ct)
+    {
+        await _coordination.CancelHospitalAssignmentAsync(assignmentId, ct);
+        return NoContent();
+    }
+
     [HttpPost("{requestId:long}/ambulance-assignments")]
     [Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
     [EndpointSummary("Assign an ambulance and a paramedic to a request")]

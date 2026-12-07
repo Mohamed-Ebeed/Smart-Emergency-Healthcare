@@ -79,9 +79,11 @@ public class OperatorController : Controller
 
             var ambulanceAssignments = await _apiClient.GetAsync<List<AmbulanceAssignmentDto>>(
                 $"api/emergency-requests/{id}/ambulance-assignments", token, ct);
+            var hospitalAssignments = await _apiClient.GetAsync<List<HospitalAssignmentDto>>(
+                $"api/emergency-requests/{id}/hospital-assignments", token, ct);
 
-            ViewBag.AmbulanceAssignments =
-                ambulanceAssignments ?? new List<AmbulanceAssignmentDto>();
+            ViewBag.AmbulanceAssignments = ambulanceAssignments ?? new List<AmbulanceAssignmentDto>();
+            ViewBag.HospitalAssignments = hospitalAssignments ?? new List<HospitalAssignmentDto>();
 
             return View(request);
         }
@@ -111,6 +113,29 @@ public class OperatorController : Controller
         catch (HttpRequestException)
         {
             TempData["ErrorMessage"] = "The next hospital could not be assigned. Check the request status and hospital availability.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = requestId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CancelHospitalAssignment(long assignmentId, long requestId, CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            await _apiClient.PostNoContentAsync(
+                $"api/emergency-requests/hospital-assignments/{assignmentId}/cancel",
+                new { }, token, ct);
+            TempData["SuccessMessage"] = "Hospital assignment cancelled. The operator can now contact another hospital.";
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "The hospital assignment could not be cancelled. It may have an active ambulance assignment.";
         }
 
         return RedirectToAction(nameof(Details), new { id = requestId });

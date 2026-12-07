@@ -7,6 +7,8 @@
         ?? new List<AmbulanceAssignmentDto>();
     var activeAmbulanceAssignment = ambulanceAssignments
         .FirstOrDefault(a => a.AssignmentStatus == AssignmentStatus.Accepted && a.CompletedAt == null);
+    var hospitalAssignments = ViewBag.HospitalAssignments as List<HospitalAssignmentDto>
+        ?? new List<HospitalAssignmentDto>();
 }
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
@@ -65,6 +67,20 @@
         <div class="card se-card border-0 mb-3">
             <div class="card-body p-4">
                 <h2 class="h5 fw-bold">Hospital coordination</h2>
+                @foreach (var assignment in hospitalAssignments.Where(a => a.AssignmentStatus is AssignmentStatus.Pending or AssignmentStatus.Accepted))
+                {
+                    <div class="border rounded p-2 mb-2">
+                        <div class="small text-muted">Hospital assignment</div>
+                        <div class="fw-semibold">@assignment.HospitalName</div>
+                        <div class="small mb-2">Status: @assignment.AssignmentStatus</div>
+                        <form asp-action="CancelHospitalAssignment" method="post" onsubmit="return confirm('Cancel this hospital assignment?');">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="assignmentId" value="@assignment.EmergencyHospitalAssignmentId" />
+                            <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger w-100">Cancel hospital assignment</button>
+                        </form>
+                    </div>
+                }
                 @if (Model.CurrentStatus == SmartEmergency.Domain.Enums.RequestStatus.Submitted)
                 {
                     <p class="small text-muted">Review the submitted emergency request and confirm it before contacting a hospital.</p>
