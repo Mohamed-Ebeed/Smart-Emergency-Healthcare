@@ -55,6 +55,8 @@ namespace SmartEmergency.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model)
         {
+            ViewBag.GoogleLoginEnabled = IsGoogleLoginConfigured();
+
             if (!ModelState.IsValid)
                 return View(model);
 

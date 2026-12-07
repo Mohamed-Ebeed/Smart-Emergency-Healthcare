@@ -72,7 +72,7 @@ public class HospitalController : Controller
         return View(vm);
     }
 
-    // ============ Incoming assignments (per request id - see API gap #1) ============
+    // ============ Incoming assignments (all for this hospital or filtered by request) ============
 
     [HttpGet]
     public async Task<IActionResult> Assignments(long? requestId, CancellationToken ct)

@@ -18,6 +18,10 @@
     <div class="col-lg-5 offset-lg-1">
         <div class="card border-0 se-card se-form-card p-4 p-lg-5 se-fade" style="animation-delay:.1s">
             <h1 class="h3 fw-bold mb-1">Login</h1>
+            @if (TempData["Error"] is string externalLoginError)
+            {
+                <div class="alert alert-warning py-2 mt-3" role="alert">@externalLoginError</div>
+            }
             <p class="text-muted mb-4">Welcome back, login to continue.</p>
 
         <form method="post" asp-controller="Account" asp-action="Login">

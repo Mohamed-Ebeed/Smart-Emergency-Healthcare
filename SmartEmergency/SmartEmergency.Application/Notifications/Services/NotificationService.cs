@@ -274,9 +274,9 @@ public class NotificationService : INotificationService
         RequestStatus.Cancelled
     };
 
-    // Saves the notifications, then tries to deliver each one.
-    // SentAt is set only when the sender really delivered it, so a contact SMS
-    // stays pending (SentAt = null) until an SMS sender is added
+    // Saves the notifications, then submits each one to its configured provider. For SMS, a successful provider response means accepted/queued, not confirmed handset delivery.
+    // SentAt records successful provider submission. It is not a delivery receipt;
+    // SMS remains pending (SentAt = null) until the configured provider accepts it.
     private async Task SaveAndSendAsync(
         List<Notification> notifications,
         CancellationToken ct)
