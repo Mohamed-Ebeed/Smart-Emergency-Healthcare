@@ -167,6 +167,28 @@ public class EmergencyRequestsController : ControllerBase
         return Ok(await _aiTriage.AnalyzeAsync(requestId, ct));
     }
 
+    [HttpPost("{requestId:long}/ai-triage/{aiTriageResultId:long}/approve")]
+    [Authorize(Roles = Roles.Operator + "," + Roles.Admin)]
+    [EndpointSummary("Approve and apply an AI triage suggestion")]
+    [EndpointDescription("Records the operator's human review, applies the suggested emergency type and priority, and records the selected department. Only requests not yet sent to a hospital or assigned an ambulance can be updated.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveAiTriage(
+        long requestId,
+        long aiTriageResultId,
+        CancellationToken ct)
+    {
+        await _coordination.EnsureCanViewRequestAsync(
+            requestId, GetUserId(), GetUserRole(), ct);
+
+        await _aiTriage.ApproveAsync(
+            requestId, aiTriageResultId, GetUserId(), ct);
+
+        return NoContent();
+    }
+
     [HttpGet("{requestId:long}/status-history")]
     [Authorize(Roles = Roles.Patient + "," + StaffRoles)]
     [EndpointSummary("Get status history of an emergency request")]

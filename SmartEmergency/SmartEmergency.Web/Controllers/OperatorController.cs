@@ -139,6 +139,39 @@ public class OperatorController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveAiSuggestions(
+        long requestId,
+        long aiTriageResultId,
+        CancellationToken ct)
+    {
+        var token = HttpContext.Session.GetString("AccessToken");
+        if (string.IsNullOrWhiteSpace(token))
+            return RedirectToAction("Login", "Account");
+
+        if (aiTriageResultId <= 0)
+        {
+            TempData["ErrorMessage"] = "Select a valid AI analysis before approving suggestions.";
+            return RedirectToAction(nameof(Details), new { id = requestId });
+        }
+
+        try
+        {
+            await _apiClient.PostNoContentAsync(
+                $"api/emergency-requests/{requestId}/ai-triage/{aiTriageResultId}/approve",
+                new { }, token, ct);
+
+            TempData["SuccessMessage"] = "AI suggestions were reviewed and applied to the emergency request.";
+        }
+        catch (HttpRequestException)
+        {
+            TempData["ErrorMessage"] = "The AI suggestions could not be applied. The request may have progressed or the suggestions may no longer be valid.";
+        }
+
+        return RedirectToAction(nameof(Details), new { id = requestId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SendToNextHospital(long requestId, CancellationToken ct)
     {
         var token = HttpContext.Session.GetString("AccessToken");

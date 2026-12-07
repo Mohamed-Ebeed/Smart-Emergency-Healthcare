@@ -22,4 +22,10 @@ public interface IAiTriageService
     Task<AiTriageResultDto> AnalyzeAsync(
         long requestId,
         CancellationToken cancellationToken = default);
+
+    Task ApproveAsync(
+        long requestId,
+        long aiTriageResultId,
+        string operatorId,
+        CancellationToken cancellationToken = default);
 }

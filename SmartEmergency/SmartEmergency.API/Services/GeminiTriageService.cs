@@ -213,6 +213,108 @@ public sealed class GeminiTriageService : IAiTriageService
         }
     }
 
+    public async Task ApproveAsync(
+        long requestId,
+        long aiTriageResultId,
+        string operatorId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(operatorId))
+            throw new UnauthorizedAccessException("The reviewing operator could not be identified.");
+
+        var request = await _db.EmergencyRequests
+            .FirstOrDefaultAsync(
+                x => x.EmergencyRequestId == requestId,
+                cancellationToken);
+
+        if (request is null)
+            throw new KeyNotFoundException("Emergency request not found.");
+
+        if (request.CurrentStatus is not RequestStatus.Submitted and not RequestStatus.Confirmed)
+        {
+            throw new InvalidOperationException(
+                "AI suggestions can only be approved before the request is sent to a hospital or assigned to an ambulance.");
+        }
+
+        var hasActiveAmbulanceAssignment = await _db.AmbulanceAssignments
+            .AnyAsync(x =>
+                x.EmergencyRequestId == requestId &&
+                x.CompletedAt == null &&
+                x.AssignmentStatus == AssignmentStatus.Accepted,
+                cancellationToken);
+
+        if (hasActiveAmbulanceAssignment)
+            throw new InvalidOperationException("AI suggestions cannot be applied after an ambulance has been assigned.");
+
+        var aiResult = await _db.AITriageResults
+            .FirstOrDefaultAsync(
+                x => x.AITriageResultId == aiTriageResultId &&
+                     x.EmergencyRequestId == requestId,
+                cancellationToken);
+
+        if (aiResult is null)
+            throw new KeyNotFoundException("The selected AI triage result was not found for this emergency request.");
+
+        if (!aiResult.SuggestedEmergencyTypeId.HasValue ||
+            !aiResult.SuggestedPriority.HasValue ||
+            !aiResult.SuggestedDepartmentId.HasValue ||
+            !Enum.IsDefined(aiResult.SuggestedPriority.Value))
+        {
+            throw new InvalidOperationException(
+                "This AI result is missing a valid emergency type, priority, or department and cannot be approved.");
+        }
+
+        var emergencyType = await _db.EmergencyTypes
+            .FirstOrDefaultAsync(
+                x => x.EmergencyTypeId == aiResult.SuggestedEmergencyTypeId.Value,
+                cancellationToken);
+
+        var department = await _db.Departments
+            .FirstOrDefaultAsync(
+                x => x.DepartmentId == aiResult.SuggestedDepartmentId.Value && x.IsActive,
+                cancellationToken);
+
+        if (emergencyType is null || department is null)
+            throw new InvalidOperationException("The suggested emergency type or department is no longer available.");
+
+        var now = DateTime.UtcNow;
+
+        var previousDepartmentAssignments = await _db.CaseDepartmentAssignments
+            .Where(x =>
+                x.EmergencyRequestId == requestId &&
+                (x.AssignmentStatus == AssignmentStatus.Pending ||
+                 x.AssignmentStatus == AssignmentStatus.Accepted))
+            .ToListAsync(cancellationToken);
+
+        foreach (var assignment in previousDepartmentAssignments)
+            assignment.AssignmentStatus = AssignmentStatus.Cancelled;
+
+        request.EmergencyTypeId = emergencyType.EmergencyTypeId;
+        request.Priority = aiResult.SuggestedPriority;
+
+        _db.CaseDepartmentAssignments.Add(new CaseDepartmentAssignment
+        {
+            EmergencyRequestId = requestId,
+            DepartmentId = department.DepartmentId,
+            AssignedByUserId = operatorId,
+            AssignedAt = now,
+            AssignmentStatus = AssignmentStatus.Accepted
+        });
+
+        _db.EmergencyReviewDecisions.Add(new EmergencyReviewDecision
+        {
+            EmergencyRequestId = requestId,
+            OperatorId = operatorId,
+            ConfirmedEmergencyTypeId = emergencyType.EmergencyTypeId,
+            ConfirmedPriority = aiResult.SuggestedPriority,
+            Decision = "ApprovedAI",
+            Notes = $"Approved AI triage result #{aiResult.AITriageResultId}. {aiResult.ReasoningSummary}",
+            ReviewedAt = now
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     private static string? TryGetProviderError(string responseBody)
     {
         try

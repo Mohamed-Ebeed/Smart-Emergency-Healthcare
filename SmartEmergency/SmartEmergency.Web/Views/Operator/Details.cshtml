@@ -85,8 +85,33 @@
                         <div class="mb-2"><span class="text-muted">Department:</span> <strong>@(ai.SuggestedDepartment ?? "No match suggested")</strong></div>
                         <div class="mb-2"><span class="text-muted">Confidence:</span> <strong>@(ai.ConfidenceScore.HasValue ? ai.ConfidenceScore.Value.ToString("P0") : "Not available")</strong></div>
                         <p class="small mb-2">@ai.ReasoningSummary</p>
+                        @if (ai.SuggestedEmergencyTypeId.HasValue &&
+                             ai.SuggestedPriority.HasValue &&
+                             ai.SuggestedDepartmentId.HasValue &&
+                             (Model.CurrentStatus == RequestStatus.Submitted ||
+                              Model.CurrentStatus == RequestStatus.Confirmed))
+                        {
+                            <form asp-action="ApproveAiSuggestions" method="post"
+                                  onsubmit="return confirm('Apply the AI suggestions to this emergency request? The operator review will be recorded.');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="requestId" value="@Model.EmergencyRequestId" />
+                                <input type="hidden" name="aiTriageResultId" value="@ai.AITriageResultId" />
+                                <button type="submit" class="btn btn-success w-100">
+                                    Approve &amp; Apply Suggestions
+                                </button>
+                            </form>
+                        }
+                        else if (Model.CurrentStatus != RequestStatus.Submitted &&
+                                 Model.CurrentStatus != RequestStatus.Confirmed)
+                        {
+                            <p class="small text-muted mb-0">Suggestions cannot be applied after hospital coordination has started.</p>
+                        }
+                        else
+                        {
+                            <p class="small text-warning mb-0">This result is incomplete and cannot be applied. Run the analysis again.</p>
+                        }
                     }
-                    <p class="small text-muted mb-0">@ai.Message</p>
+                    <p class="small text-muted mt-2 mb-0">@ai.Message</p>
                 }
                 else if (ViewBag.AiTriageMessage is string aiMessage)
                 {
