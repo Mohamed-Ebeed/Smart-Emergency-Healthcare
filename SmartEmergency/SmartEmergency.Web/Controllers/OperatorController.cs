@@ -71,6 +71,13 @@ public class OperatorController : Controller
             if (request is null)
                 return NotFound();
 
+            // Load ambulance and paramedic details separately; they are not part of EmergencyRequestDto.
+            var ambulanceAssignments = await _apiClient.GetAsync<List<AmbulanceAssignmentDto>>(
+                $"api/emergency-requests/{id}/ambulance-assignments", token, ct);
+
+            ViewBag.AmbulanceAssignments =
+                ambulanceAssignments ?? new List<AmbulanceAssignmentDto>();
+
             return View(request);
         }
         catch (HttpRequestException)
