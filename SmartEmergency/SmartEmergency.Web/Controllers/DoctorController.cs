@@ -58,7 +58,8 @@ public sealed class DoctorController : Controller
                     x.Description,
                     priority = x.Priority?.ToString() ?? "Unassigned",
                     status = x.Status.ToString(),
-                    assessmentCompleted = x.AssessmentCompleted
+                    assessmentCompleted = x.AssessmentCompleted,
+                    isDepartmentCase = x.IsDepartmentCase
                 })
             });
         }
