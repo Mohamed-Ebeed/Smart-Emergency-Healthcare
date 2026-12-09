@@ -158,10 +158,10 @@ public class HospitalController : Controller
                     model.CurrentDoctorName = currentDoctor.DoctorName;
                     model.CurrentDoctorSpecialization = currentDoctor.Specialization;
                     model.DoctorAssignedAt = currentDoctor.AssignedAt;
-                }
 
                     model.DoctorReport = await GetAsync<HospitalDoctorReportViewModel>(
                         $"api/hospitals/{accepted.HospitalId}/requests/{requestId}/doctor-report", ct);
+                }
             }
 
             return View(model);
