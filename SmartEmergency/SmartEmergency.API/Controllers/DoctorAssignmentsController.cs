@@ -60,6 +60,75 @@ public sealed class DoctorAssignmentsController : ControllerBase
         return new JsonResult(assignment);
     }
 
+    [HttpGet("requests/{requestId:long}/doctor-report")]
+    public async Task<ActionResult<HospitalDoctorReportDto>> GetDoctorReport(int hospitalId, long requestId, CancellationToken ct)
+    {
+        await EnsureHospitalAccessAsync(hospitalId, ct);
+
+        var accepted = await _db.EmergencyHospitalAssignments.AnyAsync(x =>
+            x.EmergencyRequestId == requestId &&
+            x.HospitalId == hospitalId &&
+            x.AssignmentStatus == AssignmentStatus.Accepted, ct);
+        if (!accepted) return NotFound("No accepted case was found for this hospital.");
+
+        var doctorAssignment = await _db.CaseDoctorAssignments
+            .AsNoTracking()
+            .Where(x => x.EmergencyRequestId == requestId &&
+                        x.Doctor.Department.HospitalId == hospitalId &&
+                        x.AssignmentStatus != AssignmentStatus.Cancelled &&
+                        x.AssignmentStatus != AssignmentStatus.Rejected)
+            .OrderByDescending(x => x.AssignedAt)
+            .Select(x => new
+            {
+                x.DoctorId,
+                DoctorName = x.Doctor.FullName,
+                x.Doctor.Specialization,
+                x.AssignedAt,
+                x.AssignmentStatus
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (doctorAssignment is null) return NotFound("No doctor is assigned to this case.");
+
+        var assessments = await _db.HospitalCaseAssessments
+            .AsNoTracking()
+            .Where(x => x.EmergencyRequestId == requestId && x.HospitalId == hospitalId &&
+                        x.AssessedByDoctorId == doctorAssignment.DoctorId)
+            .OrderByDescending(x => x.AssessedAt)
+            .Select(x => new HospitalDoctorAssessmentDto
+            {
+                Priority = x.AssessedPriority,
+                Notes = x.AssessmentNotes,
+                AssessedAt = x.AssessedAt
+            })
+            .ToListAsync(ct);
+
+        var notes = await _db.DoctorNotes
+            .AsNoTracking()
+            .Where(x => x.EmergencyRequestId == requestId && x.DoctorId == doctorAssignment.DoctorId)
+            .OrderByDescending(x => x.CreatedAt)
+            .Select(x => new HospitalDoctorNoteDto { Text = x.NoteText, CreatedAt = x.CreatedAt })
+            .ToListAsync(ct);
+
+        var treatments = await _db.PatientTreatmentHistories
+            .AsNoTracking()
+            .Where(x => x.EmergencyRequestId == requestId && x.DoctorId == doctorAssignment.DoctorId)
+            .OrderByDescending(x => x.RecordedAt)
+            .Select(x => new HospitalDoctorTreatmentDto { Details = x.TreatmentDetails, RecordedAt = x.RecordedAt })
+            .ToListAsync(ct);
+
+        return Ok(new HospitalDoctorReportDto
+        {
+            DoctorName = doctorAssignment.DoctorName,
+            Specialization = doctorAssignment.Specialization,
+            AssignmentStatus = doctorAssignment.AssignmentStatus,
+            AssignedAt = doctorAssignment.AssignedAt,
+            Assessments = assessments,
+            Notes = notes,
+            Treatments = treatments
+        });
+    }
+
     [HttpPost("requests/{requestId:long}/doctor-assignments")]
     public async Task<IActionResult> AssignDoctor(
         int hospitalId,
@@ -146,4 +215,31 @@ public sealed class DoctorAssignmentResultDto
     public string? Specialization { get; set; }
     public DateTime AssignedAt { get; set; }
     public AssignmentStatus Status { get; set; }
+}
+
+public sealed class HospitalDoctorReportDto
+{
+    public string DoctorName { get; set; } = "";
+    public string? Specialization { get; set; }
+    public AssignmentStatus AssignmentStatus { get; set; }
+    public DateTime AssignedAt { get; set; }
+    public List<HospitalDoctorAssessmentDto> Assessments { get; set; } = new();
+    public List<HospitalDoctorNoteDto> Notes { get; set; } = new();
+    public List<HospitalDoctorTreatmentDto> Treatments { get; set; } = new();
+}
+public sealed class HospitalDoctorAssessmentDto
+{
+    public Priority? Priority { get; set; }
+    public string? Notes { get; set; }
+    public DateTime AssessedAt { get; set; }
+}
+public sealed class HospitalDoctorNoteDto
+{
+    public string Text { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}
+public sealed class HospitalDoctorTreatmentDto
+{
+    public string Details { get; set; } = "";
+    public DateTime RecordedAt { get; set; }
 }
