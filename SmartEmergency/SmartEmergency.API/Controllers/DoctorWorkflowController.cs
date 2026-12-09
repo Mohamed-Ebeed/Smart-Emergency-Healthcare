@@ -36,7 +36,7 @@ public sealed class DoctorWorkflowController : ControllerBase
             {
                 EmergencyRequestId = x.EmergencyRequestId,
                 PatientId = x.EmergencyRequest.PatientId,
-                PatientName = x.EmergencyRequest.Patient.UserId,
+                PatientName = "Patient #" + x.EmergencyRequest.PatientId,
                 Description = x.EmergencyRequest.Description,
                 EmergencyType = x.EmergencyRequest.EmergencyType == null ? null : x.EmergencyRequest.EmergencyType.Name,
                 Priority = x.EmergencyRequest.Priority,
@@ -93,7 +93,7 @@ public sealed class DoctorWorkflowController : ControllerBase
         {
             EmergencyRequestId = request.EmergencyRequestId,
             PatientId = request.PatientId,
-            PatientName = request.Patient.UserId,
+            PatientName = "Patient #" + request.PatientId,
             Description = request.Description,
             EmergencyType = request.EmergencyType?.Name,
             Priority = request.Priority,
@@ -218,7 +218,7 @@ public sealed class DoctorDashboardDto
     public List<DoctorCaseListItemDto> Cases { get; set; } = new();
 }
 
-public sealed class DoctorCaseListItemDto
+public class DoctorCaseListItemDto
 {
     public long EmergencyRequestId { get; set; }
     public int PatientId { get; set; }
