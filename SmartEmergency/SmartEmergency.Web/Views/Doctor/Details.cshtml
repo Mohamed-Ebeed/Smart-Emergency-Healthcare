@@ -36,6 +36,10 @@
             {
                 <div class="alert alert-success mb-0">Your work on this case is marked complete. Hospital admission and emergency closure are managed separately.</div>
             }
+            else if (!Model.CanEdit)
+            {
+                <div class="alert alert-info mb-0">This case belongs to your department queue. You can review its details, but only the doctor explicitly assigned by hospital staff can add or complete a clinical assessment.</div>
+            }
             else
             {
                 <form asp-action="SaveAssessment" method="post">
@@ -49,7 +53,7 @@
                 </form>
             }
         </div></div>
-        @if (!Model.IsCompleted && Model.Assessments.Count > 0)
+        @if (!Model.IsCompleted && Model.CanEdit && Model.Assessments.Count > 0)
         {
             <form asp-action="Complete" method="post" class="mb-3">
                 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.EmergencyRequestId" />
