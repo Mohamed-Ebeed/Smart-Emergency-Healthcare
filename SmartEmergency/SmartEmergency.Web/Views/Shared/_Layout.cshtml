@@ -76,6 +76,13 @@
                             </li>
                         }
 
+                        @if (User.IsInRole("Doctor"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link @Active("Doctor", "Index")" asp-controller="Doctor" asp-action="Index">Doctor Dashboard</a>
+                            </li>
+                        }
+
                         @if (User.IsInRole("Admin"))
                         {
                             <li class="nav-item">
