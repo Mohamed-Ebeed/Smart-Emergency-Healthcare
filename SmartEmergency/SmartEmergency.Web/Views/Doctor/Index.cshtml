@@ -18,19 +18,16 @@
 </div>
 <div class="card">
     <div class="card-header bg-white py-3"><h2 class="h5 mb-0">My Assigned Cases</h2></div>
-    @if (Model.Cases.Count == 0)
-    {
-        <div class="card-body text-center py-5">
-            <h3 class="h6">No cases assigned yet</h3>
-            <p class="text-muted mb-0">Cases assigned to your doctor profile will appear here.</p>
-        </div>
-    }
-    else
-    {
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead><tr><th>Case</th><th>Patient</th><th>Emergency</th><th>Priority</th><th>Status</th><th>Assessment</th><th></th></tr></thead>
-                <tbody>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Case</th><th>Patient</th><th>Emergency</th><th>Priority</th><th>Status</th><th>Assessment</th><th></th></tr></thead>
+            <tbody id="doctorCasesBody">
+            @if (Model.Cases.Count == 0)
+            {
+                <tr><td colspan="7" class="text-center text-muted py-4">No cases assigned yet. Cases assigned to your doctor profile will appear here.</td></tr>
+            }
+            else
+            {
                 @foreach (var item in Model.Cases)
                 {
                     <tr>
@@ -43,11 +40,12 @@
                         <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@item.EmergencyRequestId">Open case</a></td>
                     </tr>
                 }
-                </tbody>
-            </table>
-        </div>
-    }
-</div>\n\n
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
 @section Scripts {
 <script>
 (() => {
@@ -76,9 +74,9 @@
             body.replaceChildren();
             if (!data.cases || data.cases.length === 0) {
                 const row = document.createElement('tr');
-                const td = cell(row, 'No cases assigned yet.');
-                td.colSpan = 7;
-                td.className = 'text-center text-muted py-4';
+                const empty = cell(row, 'No cases assigned yet.');
+                empty.colSpan = 7;
+                empty.className = 'text-center text-muted py-4';
                 body.appendChild(row);
                 return;
             }
@@ -113,4 +111,4 @@
     window.setInterval(refreshDoctorDashboard, 15000);
 })();
 </script>
-}\n
+}
