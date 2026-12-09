@@ -76,15 +76,19 @@ public sealed class DoctorAssignmentsController : ControllerBase
         if (doctor is null)
             return BadRequest("Select an active doctor from this hospital.");
 
+        var request = await _db.EmergencyRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.EmergencyRequestId == requestId, ct);
+        if (request is null) return NotFound("Emergency request not found.");
+        if (request.CurrentStatus is RequestStatus.Completed or RequestStatus.Cancelled or RequestStatus.Invalid)
+            return Conflict("A doctor cannot be assigned to a closed or invalid emergency request.");
+
         var acceptedHospitalAssignment = await _db.EmergencyHospitalAssignments.AnyAsync(x =>
             x.EmergencyRequestId == requestId &&
             x.HospitalId == hospitalId &&
             x.AssignmentStatus == AssignmentStatus.Accepted, ct);
         if (!acceptedHospitalAssignment)
             return Conflict("Your hospital must accept the emergency request before assigning a doctor.");
-
-        var requestExists = await _db.EmergencyRequests.AnyAsync(x => x.EmergencyRequestId == requestId, ct);
-        if (!requestExists) return NotFound("Emergency request not found.");
 
         var existingAssignment = await _db.CaseDoctorAssignments.FirstOrDefaultAsync(x =>
             x.EmergencyRequestId == requestId &&
