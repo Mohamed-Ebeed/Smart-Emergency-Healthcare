@@ -53,7 +53,7 @@
                 </form>
             }
         </div></div>
-        @if (!Model.IsCompleted && Model.CanEdit && Model.Assessments.Count > 0)
+        @if (!Model.IsCompleted && Model.CanEdit && Model.AssessmentCompleted)
         {
             <form asp-action="Complete" method="post" class="mb-3">
                 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.EmergencyRequestId" />
