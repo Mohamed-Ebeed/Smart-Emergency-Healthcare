@@ -55,7 +55,9 @@ public sealed class DoctorAssignmentsController : ControllerBase
                 Status = x.AssignmentStatus
             })
             .FirstOrDefaultAsync(ct);
-        return Ok(assignment);
+        // Return an empty DTO instead of null; ASP.NET Core can turn a null Ok result into HTTP 204,
+        // while MVC's typed JSON client expects a JSON response body.
+        return Ok(assignment ?? new DoctorAssignmentResultDto());
     }
 
     [HttpPost("requests/{requestId:long}/doctor-assignments")]
