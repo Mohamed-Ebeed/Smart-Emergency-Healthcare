@@ -12,6 +12,16 @@ using SmartEmergency.Web.ViewModels.Hospital;
 
 namespace SmartEmergency.Web.Controllers;
 
+public sealed class DoctorAssignmentResultViewModel
+{
+    public bool IsAssignedElsewhere { get; set; }
+    public int DoctorId { get; set; }
+    public string DoctorName { get; set; } = "";
+    public string? Specialization { get; set; }
+    public DateTime AssignedAt { get; set; }
+    public AssignmentStatus Status { get; set; }
+}
+
 /// <summary>
 /// Hospital staff pages. Workflow (must not be bypassed):
 /// Operator sends request to hospital -> staff ACCEPTS / REJECTS -> only after acceptance staff assigns
@@ -128,7 +138,39 @@ public class HospitalController : Controller
             var ambulanceAssignments = await GetAsync<List<AmbulanceAssignmentDto>>(
                 $"{RequestsBase}/{requestId}/ambulance-assignments", ct) ?? new();
 
-            return View(HospitalMapper.ToDetails(request, assignments, ambulanceAssignments));
+            var model = HospitalMapper.ToDetails(request, assignments, ambulanceAssignments);
+            var accepted = assignments.FirstOrDefault(x => x.AssignmentStatus == AssignmentStatus.Accepted);
+            if (accepted is not null)
+            {
+                var doctors = await GetAsync<List<DoctorProfileDto>>(
+                    $"api/hospitals/{accepted.HospitalId}/doctors", ct) ?? new();
+                model.Doctors = doctors.Select(x => new DoctorOptionViewModel
+                {
+                    DoctorId = x.DoctorId,
+                    FullName = x.FullName,
+                    Specialization = x.Specialization
+                }).ToList();
+
+                var currentDoctor = await GetAsync<DoctorAssignmentResultViewModel>(
+                    $"api/hospitals/{accepted.HospitalId}/requests/{requestId}/doctor-assignments", ct);
+                if (currentDoctor is not null)
+                {
+                    model.HasDoctorAssigned = true;
+                    model.DoctorAssignedElsewhere = currentDoctor.IsAssignedElsewhere;
+
+                    if (!currentDoctor.IsAssignedElsewhere)
+                    {
+                        model.CurrentDoctorName = currentDoctor.DoctorName;
+                        model.CurrentDoctorSpecialization = currentDoctor.Specialization;
+                        model.DoctorAssignedAt = currentDoctor.AssignedAt;
+
+                        model.DoctorReport = await GetAsync<HospitalDoctorReportViewModel>(
+                            $"api/hospitals/{accepted.HospitalId}/requests/{requestId}/doctor-report", ct);
+                    }
+                }
+            }
+
+            return View(model);
         }
         catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
         {
@@ -160,6 +202,30 @@ public class HospitalController : Controller
             TempData["Success"] = model.Accept == true
                 ? "Assignment accepted. You can now assign an ambulance and a paramedic."
                 : "Assignment rejected.";
+        }
+        catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
+        {
+            TempData["Error"] = ApiErrorMessages.From(ex);
+        }
+
+        return RedirectToAction(nameof(AssignmentDetails), new { requestId = model.RequestId });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AssignDoctor(AssignDoctorViewModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Choose a doctor from the list.";
+            return RedirectToAction(nameof(AssignmentDetails), new { requestId = model.RequestId });
+        }
+
+        try
+        {
+            await _api.PostNoContentAsync(
+                $"api/hospitals/{model.HospitalId}/requests/{model.RequestId}/doctor-assignments",
+                new { model.DoctorId }, GetAccessToken(), ct);
+            TempData["Success"] = "Doctor assigned successfully. The case is now available in the doctor's dashboard.";
         }
         catch (Exception ex) when (ApiErrorMessages.IsApiFailure(ex))
         {

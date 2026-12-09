@@ -5,6 +5,7 @@
         Pending,
         Accepted,
         Rejected,
-        Cancelled
+        Cancelled,
+        Completed
     }
 }

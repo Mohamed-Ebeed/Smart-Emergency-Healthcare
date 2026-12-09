@@ -100,6 +100,52 @@ public class RespondToAssignmentViewModel
     public string? Notes { get; set; }
 }
 
+public class DoctorOptionViewModel
+{
+    public int DoctorId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? Specialization { get; set; }
+}
+
+public class AssignDoctorViewModel
+{
+    public long RequestId { get; set; }
+    public int HospitalId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Please choose a doctor.")]
+    public int DoctorId { get; set; }
+    public List<DoctorOptionViewModel> Doctors { get; set; } = new();
+}
+
+public class HospitalDoctorReportViewModel
+{
+    public string DoctorName { get; set; } = "";
+    public string? Specialization { get; set; }
+    public AssignmentStatus AssignmentStatus { get; set; }
+    public DateTime AssignedAt { get; set; }
+    public List<HospitalDoctorAssessmentViewModel> Assessments { get; set; } = new();
+    public List<HospitalDoctorNoteViewModel> Notes { get; set; } = new();
+    public List<HospitalDoctorTreatmentViewModel> Treatments { get; set; } = new();
+}
+
+public class HospitalDoctorAssessmentViewModel
+{
+    public Priority? Priority { get; set; }
+    public string? Notes { get; set; }
+    public DateTime AssessedAt { get; set; }
+}
+
+public class HospitalDoctorNoteViewModel
+{
+    public string Text { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}
+
+public class HospitalDoctorTreatmentViewModel
+{
+    public string Details { get; set; } = "";
+    public DateTime RecordedAt { get; set; }
+}
+
 public class HospitalAssignmentDetailsViewModel
 {
     public long RequestId { get; set; }
@@ -114,6 +160,13 @@ public class HospitalAssignmentDetailsViewModel
 
     public List<HospitalAssignmentViewModel> Assignments { get; set; } = new();
     public List<AmbulanceAssignmentViewModel> AmbulanceAssignments { get; set; } = new();
+    public List<DoctorOptionViewModel> Doctors { get; set; } = new();
+    public bool HasDoctorAssigned { get; set; }
+    public bool DoctorAssignedElsewhere { get; set; }
+    public string? CurrentDoctorName { get; set; }
+    public string? CurrentDoctorSpecialization { get; set; }
+    public DateTime? DoctorAssignedAt { get; set; }
+    public HospitalDoctorReportViewModel? DoctorReport { get; set; }
 
     public HospitalAssignmentViewModel? PendingAssignment => Assignments.FirstOrDefault(a => a.IsPending);
     public HospitalAssignmentViewModel? AcceptedAssignment => Assignments.FirstOrDefault(a => a.IsAccepted);

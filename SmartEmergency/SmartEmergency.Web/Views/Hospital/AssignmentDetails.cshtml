@@ -88,6 +88,126 @@
         </div>
     </div>
 
+    @* ============ Doctor assignment ============ *@
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head">
+            <span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></span>
+            <span class="fw-semibold">Doctor assignment</span>
+        </div>
+        <div class="card-body p-4">
+            @if (Model.AcceptedAssignment is null)
+            {
+                <p class="text-muted mb-0">The hospital must accept this request before assigning a doctor.</p>
+            }
+            else if (Model.HasDoctorAssigned && Model.DoctorAssignedElsewhere)
+            {
+                <div class="alert alert-info mb-0">
+                    This case already has an active doctor assigned through another hospital. A second primary doctor cannot be assigned to the same case.
+                </div>
+            }
+            else if (Model.HasDoctorAssigned)
+            {
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <div><div class="fw-semibold">@Model.CurrentDoctorName</div><div class="small text-muted">@(Model.CurrentDoctorSpecialization ?? "Doctor")</div></div>
+                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-self-start">Assigned</span>
+                </div>
+                <div class="small text-muted mt-2">Assigned at: @Model.DoctorAssignedAt?.ToLocalTime().ToString("g")</div>
+                <p class="small text-muted mt-2 mb-0">The doctor can now open this case from their Doctor Dashboard.</p>
+            }
+            else if (Model.Doctors.Count == 0)
+            {
+                <p class="text-muted mb-0">No active doctors are registered for this hospital yet.</p>
+            }
+            else
+            {
+                <form asp-action="AssignDoctor" method="post" class="row g-3 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RequestId" value="@Model.RequestId" />
+                    <input type="hidden" name="HospitalId" value="@Model.AcceptedAssignment.HospitalId" />
+                    <div class="col-md-8">
+                        <label class="form-label" for="DoctorId">Choose a doctor</label>
+                        <select class="form-select" id="DoctorId" name="DoctorId" required>
+                            <option value="">Select doctor...</option>
+                            @foreach (var doctor in Model.Doctors)
+                            {
+                                <option value="@doctor.DoctorId">@doctor.FullName @(string.IsNullOrWhiteSpace(doctor.Specialization) ? "" : "— " + doctor.Specialization)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4"><button type="submit" class="btn btn-primary w-100">Assign Doctor</button></div>
+                </form>
+            }
+        </div>
+    </div>
+
+    @* ============ Doctor assessment and report ============ *@
+    @if (Model.DoctorReport is { } report)
+    {
+        <div class="card se-card border-0 mb-4 se-fade">
+            <div class="se-panel-head">
+                <span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></span>
+                <span class="fw-semibold">Doctor Assessment &amp; Report</span>
+                <span class="badge rounded-pill bg-success-subtle text-success-emphasis ms-auto">@report.AssignmentStatus</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="mb-3">
+                    <div class="fw-semibold">@report.DoctorName</div>
+                    <div class="small text-muted">@(report.Specialization ?? "Doctor") · Assigned at @report.AssignedAt.ToLocalTime().ToString("g")</div>
+                </div>
+
+                @if (report.Assessments.Count > 0)
+                {
+                    <h3 class="h6 fw-bold">Clinical Assessment</h3>
+                    @foreach (var assessment in report.Assessments)
+                    {
+                        <div class="border rounded-3 p-3 mb-3">
+                            <div class="mb-2"><span class="text-muted">Assessed Priority:</span> <strong>@(assessment.Priority?.ToString() ?? "-")</strong></div>
+                            <div class="text-muted small mb-1">Initial Assessment</div>
+                            <p class="mb-2" style="white-space:pre-wrap">@assessment.Notes</p>
+                            <div class="small text-muted">Assessed at: @assessment.AssessedAt.ToLocalTime().ToString("g")</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted mb-3">No clinical assessment has been submitted yet.</p>
+                }
+
+                <h3 class="h6 fw-bold mt-3">Doctor Notes</h3>
+                @if (report.Notes.Count > 0)
+                {
+                    @foreach (var note in report.Notes)
+                    {
+                        <div class="border rounded-3 p-3 mb-2">
+                            <p class="mb-1" style="white-space:pre-wrap">@note.Text</p>
+                            <div class="small text-muted">@note.CreatedAt.ToLocalTime().ToString("g")</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted">No doctor notes recorded.</p>
+                }
+
+                <h3 class="h6 fw-bold mt-3">Treatment Details</h3>
+                @if (report.Treatments.Count > 0)
+                {
+                    @foreach (var treatment in report.Treatments)
+                    {
+                        <div class="border rounded-3 p-3 mb-2">
+                            <p class="mb-1" style="white-space:pre-wrap">@treatment.Details</p>
+                            <div class="small text-muted">@treatment.RecordedAt.ToLocalTime().ToString("g")</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted mb-0">No treatment details recorded.</p>
+                }
+            </div>
+        </div>
+    }
+
     @* ============ Ambulance + paramedic ============ *@
     <div class="card se-card border-0 mb-4 se-fade">
         <div class="se-panel-head">

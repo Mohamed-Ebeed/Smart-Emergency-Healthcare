@@ -840,13 +840,28 @@ public class EmergencyCoordinationService : IEmergencyCoordinationService
                 break;
 
             case Roles.Doctor:
+                var doctorDepartmentId = await _db.Doctors
+                    .Where(d => d.UserId == userId && d.IsActive)
+                    .Select(d => (int?)d.DepartmentId)
+                    .FirstOrDefaultAsync(ct);
+
                 allowed = await _db.CaseDoctorAssignments.AnyAsync(
                     a => a.EmergencyRequestId == requestId &&
                          a.Doctor.UserId == userId &&
                          a.Doctor.IsActive &&
-                         (a.AssignmentStatus == AssignmentStatus.Pending ||
-                          a.AssignmentStatus == AssignmentStatus.Accepted),
+                         a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                         a.AssignmentStatus != AssignmentStatus.Rejected,
                     ct);
+
+                if (!allowed && doctorDepartmentId.HasValue)
+                {
+                    allowed = await _db.CaseDepartmentAssignments.AnyAsync(
+                        a => a.EmergencyRequestId == requestId &&
+                             a.DepartmentId == doctorDepartmentId.Value &&
+                             a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                             a.AssignmentStatus != AssignmentStatus.Rejected,
+                        ct);
+                }
                 break;
 
             default:

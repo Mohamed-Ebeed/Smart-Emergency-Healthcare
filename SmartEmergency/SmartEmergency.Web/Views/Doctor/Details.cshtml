@@ -1,0 +1,76 @@
+@model SmartEmergency.Web.ViewModels.Doctor.DoctorCaseDetailsViewModel
+@using SmartEmergency.Domain.Enums
+@{
+    ViewData["Title"] = "Case #" + Model.EmergencyRequestId;
+}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div><a asp-action="Index" class="text-decoration-none small">← Back to dashboard</a><h1 class="h3 mt-2 mb-1">Emergency Case #@Model.EmergencyRequestId</h1><p class="text-muted mb-0">@Model.PatientName · @Model.EmergencyType · @Model.Status</p></div>
+    <span class="badge @(Model.Priority == Priority.Critical ? "bg-danger" : "bg-primary") fs-6">@(Model.Priority?.ToString() ?? "Priority not set")</span>
+</div>
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Emergency Details</h2></div><div class="card-body">
+            <p><strong>Description:</strong><br />@(Model.Description ?? "No description provided.")</p>
+            <p><strong>Location:</strong> @(Model.Address ?? "Not provided")</p>
+            <p class="mb-0"><strong>Created:</strong> @Model.CreatedAt.ToLocalTime().ToString("g")</p>
+        </div></div>
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Patient Medical Information</h2></div><div class="card-body">
+            <div class="row g-3">
+                <div class="col-sm-6"><div class="small text-muted">Blood Type</div><strong>@(Model.BloodType ?? "Not recorded")</strong></div>
+                <div class="col-sm-6"><div class="small text-muted">Conditions</div><strong>@(Model.MedicalConditions ?? "Not recorded")</strong></div>
+                <div class="col-12"><div class="small text-muted">Medical Notes</div><p class="mb-0">@(Model.MedicalNotes ?? "No medical notes.")</p></div>
+                <div class="col-md-4"><div class="small text-muted">Chronic Diseases</div>@(Model.ChronicDiseases.Count == 0 ? "None recorded" : string.Join(", ", Model.ChronicDiseases))</div>
+                <div class="col-md-4"><div class="small text-muted">Allergies</div>@(Model.Allergies.Count == 0 ? "None recorded" : string.Join(", ", Model.Allergies))</div>
+                <div class="col-md-4"><div class="small text-muted">Medications</div>@(Model.Medications.Count == 0 ? "None recorded" : string.Join(", ", Model.Medications))</div>
+            </div>
+        </div></div>
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Ambulance Information</h2></div><div class="card-body"><strong>@(Model.AmbulanceNumber ?? "No ambulance assigned")</strong><div class="text-muted">@(Model.ParamedicName ?? "No paramedic assigned")</div></div></div>
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Case Timeline</h2></div><div class="card-body">
+            @if (Model.StatusHistory.Count == 0) { <p class="text-muted mb-0">No status updates recorded.</p> }
+            else { <ul class="list-group list-group-flush">@foreach (var item in Model.StatusHistory) { <li class="list-group-item px-0"><strong>@item.Status</strong><div class="small text-muted">@item.ChangedAt.ToLocalTime().ToString("g")</div>@item.Notes</li> }</ul> }
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Initial Assessment & Treatment</h2></div><div class="card-body">
+            @if (Model.IsCompleted)
+            {
+                <div class="alert alert-success mb-0">Your work on this case is marked complete. Hospital admission and emergency closure are managed separately.</div>
+            }
+            else if (!Model.CanEdit)
+            {
+                <div class="alert alert-info mb-0">This case belongs to your department queue. You can review its details, but only the doctor explicitly assigned by hospital staff can add or complete a clinical assessment.</div>
+            }
+            else
+            {
+                <form asp-action="SaveAssessment" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RequestId" value="@Model.EmergencyRequestId" />
+                    <div class="mb-3"><label class="form-label" for="AssessedPriority">Assessed Priority</label><select class="form-select" id="AssessedPriority" name="AssessedPriority"><option value="">Keep current priority</option>@foreach (Priority value in Enum.GetValues(typeof(Priority))) { <option value="@value">@value</option> }</select></div>
+                    <div class="mb-3"><label class="form-label" for="AssessmentNotes">Initial Assessment <span class="text-danger">*</span></label><textarea class="form-control" id="AssessmentNotes" name="AssessmentNotes" rows="4" required></textarea></div>
+                    <div class="mb-3"><label class="form-label" for="DoctorNote">Doctor Notes</label><textarea class="form-control" id="DoctorNote" name="DoctorNote" rows="3"></textarea></div>
+                    <div class="mb-3"><label class="form-label" for="TreatmentDetails">Treatment Details</label><textarea class="form-control" id="TreatmentDetails" name="TreatmentDetails" rows="3"></textarea></div>
+                    <button type="submit" class="btn btn-primary w-100">Save Assessment</button>
+                </form>
+            }
+        </div></div>
+        @if (!Model.IsCompleted && Model.CanEdit && Model.AssessmentCompleted)
+        {
+            <form asp-action="Complete" method="post" class="mb-3">
+                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.EmergencyRequestId" />
+                <button type="submit" class="btn btn-success w-100" onclick="return confirm('Mark your doctor work as complete?')">Mark Doctor Work Complete</button>
+            </form>
+        }
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Previous Assessments</h2></div><div class="card-body">
+            @if (Model.Assessments.Count == 0) { <p class="text-muted mb-0">No assessments saved yet.</p> }
+            else { @foreach (var item in Model.Assessments) { <div class="border-bottom pb-2 mb-2"><strong>@item.DoctorName</strong> · @item.Priority<div class="small text-muted">@item.AssessedAt.ToLocalTime().ToString("g")</div><p class="mb-0">@item.Notes</p></div> } }
+        </div></div>
+        <div class="card mb-3"><div class="card-header bg-white"><h2 class="h5 mb-0">Doctor Notes</h2></div><div class="card-body">
+            @if (Model.Notes.Count == 0) { <p class="text-muted mb-0">No notes recorded.</p> }
+            else { @foreach (var item in Model.Notes) { <div class="border-bottom pb-2 mb-2"><strong>@item.DoctorName</strong><div class="small text-muted">@item.CreatedAt.ToLocalTime().ToString("g")</div>@item.Text</div> } }
+        </div></div>
+        <div class="card"><div class="card-header bg-white"><h2 class="h5 mb-0">Treatment History</h2></div><div class="card-body">
+            @if (Model.Treatments.Count == 0) { <p class="text-muted mb-0">No treatment recorded.</p> }
+            else { @foreach (var item in Model.Treatments) { <div class="border-bottom pb-2 mb-2"><strong>@(item.DoctorName ?? "Clinical staff")</strong><div class="small text-muted">@item.RecordedAt.ToLocalTime().ToString("g")</div>@item.Details</div> } }
+        </div></div>
+    </div>
+</div>
