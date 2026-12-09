@@ -14,6 +14,7 @@ namespace SmartEmergency.Web.Controllers;
 
 public sealed class DoctorAssignmentResultViewModel
 {
+    public bool IsAssignedElsewhere { get; set; }
     public int DoctorId { get; set; }
     public string DoctorName { get; set; } = "";
     public string? Specialization { get; set; }
@@ -155,12 +156,17 @@ public class HospitalController : Controller
                 if (currentDoctor is not null)
                 {
                     model.HasDoctorAssigned = true;
-                    model.CurrentDoctorName = currentDoctor.DoctorName;
-                    model.CurrentDoctorSpecialization = currentDoctor.Specialization;
-                    model.DoctorAssignedAt = currentDoctor.AssignedAt;
+                    model.DoctorAssignedElsewhere = currentDoctor.IsAssignedElsewhere;
 
-                    model.DoctorReport = await GetAsync<HospitalDoctorReportViewModel>(
-                        $"api/hospitals/{accepted.HospitalId}/requests/{requestId}/doctor-report", ct);
+                    if (!currentDoctor.IsAssignedElsewhere)
+                    {
+                        model.CurrentDoctorName = currentDoctor.DoctorName;
+                        model.CurrentDoctorSpecialization = currentDoctor.Specialization;
+                        model.DoctorAssignedAt = currentDoctor.AssignedAt;
+
+                        model.DoctorReport = await GetAsync<HospitalDoctorReportViewModel>(
+                            $"api/hospitals/{accepted.HospitalId}/requests/{requestId}/doctor-report", ct);
+                    }
                 }
             }
 
