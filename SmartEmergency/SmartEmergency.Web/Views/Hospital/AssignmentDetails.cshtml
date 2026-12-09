@@ -99,6 +99,12 @@
             {
                 <p class="text-muted mb-0">The hospital must accept this request before assigning a doctor.</p>
             }
+            else if (Model.HasDoctorAssigned && Model.DoctorAssignedElsewhere)
+            {
+                <div class="alert alert-info mb-0">
+                    This case already has an active doctor assigned through another hospital. A second primary doctor cannot be assigned to the same case.
+                </div>
+            }
             else if (Model.HasDoctorAssigned)
             {
                 <div class="d-flex flex-wrap justify-content-between gap-2">
