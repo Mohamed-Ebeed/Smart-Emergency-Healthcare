@@ -40,24 +40,37 @@ public sealed class DoctorAssignmentsController : ControllerBase
         await EnsureHospitalAccessAsync(hospitalId, ct);
         var assignment = await _db.CaseDoctorAssignments
             .AsNoTracking()
-            .Include(x => x.Doctor)
             .Where(x => x.EmergencyRequestId == requestId &&
-                        x.Doctor.Department.HospitalId == hospitalId &&
                         x.AssignmentStatus != AssignmentStatus.Cancelled &&
                         x.AssignmentStatus != AssignmentStatus.Rejected)
             .OrderByDescending(x => x.AssignedAt)
-            .Select(x => new DoctorAssignmentResultDto
+            .Select(x => new
             {
-                DoctorId = x.DoctorId,
+                x.DoctorId,
                 DoctorName = x.Doctor.FullName,
-                Specialization = x.Doctor.Specialization,
-                AssignedAt = x.AssignedAt,
+                x.Doctor.Specialization,
+                x.Doctor.Department.HospitalId,
+                x.AssignedAt,
                 Status = x.AssignmentStatus
             })
             .FirstOrDefaultAsync(ct);
+
+        // A case has one active primary doctor system-wide. Do not disclose
+        // another hospital's doctor's identity to this hospital's staff.
+        var result = assignment is null
+            ? null
+            : new DoctorAssignmentResultDto
+            {
+                IsAssignedElsewhere = assignment.HospitalId != hospitalId,
+                DoctorId = assignment.HospitalId == hospitalId ? assignment.DoctorId : 0,
+                DoctorName = assignment.HospitalId == hospitalId ? assignment.DoctorName : "",
+                Specialization = assignment.HospitalId == hospitalId ? assignment.Specialization : null,
+                AssignedAt = assignment.AssignedAt,
+                Status = assignment.Status
+            };
         // Keep a JSON null response when no doctor is assigned so MVC can distinguish
         // "no assignment" from a real assignment.
-        return new JsonResult(assignment);
+        return new JsonResult(result);
     }
 
     [HttpGet("requests/{requestId:long}/doctor-report")]
@@ -210,6 +223,7 @@ public sealed class AssignDoctorRequest
 
 public sealed class DoctorAssignmentResultDto
 {
+    public bool IsAssignedElsewhere { get; set; }
     public int DoctorId { get; set; }
     public string DoctorName { get; set; } = "";
     public string? Specialization { get; set; }
