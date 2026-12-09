@@ -26,13 +26,14 @@ public sealed class DoctorWorkflowController : ControllerBase
 
         var cases = await _db.EmergencyRequests
             .AsNoTracking()
-            .Where(r =>
-                r.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
+            .Where(r => r.EmergencyHospitalAssignments.Any(h =>
+                    h.HospitalId == doctor.Department.HospitalId && h.AssignmentStatus == AssignmentStatus.Accepted) &&
+                (r.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
                     a.AssignmentStatus != AssignmentStatus.Cancelled &&
                     a.AssignmentStatus != AssignmentStatus.Rejected) ||
                 r.CaseDepartmentAssignments.Any(a => a.DepartmentId == doctor.DepartmentId &&
                     a.AssignmentStatus != AssignmentStatus.Cancelled &&
-                    a.AssignmentStatus != AssignmentStatus.Rejected))
+                    a.AssignmentStatus != AssignmentStatus.Rejected)))
             .OrderByDescending(r => r.CreatedAt)
             .Select(r => new DoctorCaseListItemDto
             {
@@ -94,6 +95,7 @@ public sealed class DoctorWorkflowController : ControllerBase
         var request = await _db.EmergencyRequests
             .AsNoTracking()
             .Where(x => x.EmergencyRequestId == requestId &&
+                        x.EmergencyHospitalAssignments.Any(h => h.HospitalId == doctor.Department.HospitalId && h.AssignmentStatus == AssignmentStatus.Accepted) &&
                         (x.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
                             a.AssignmentStatus != AssignmentStatus.Cancelled &&
                             a.AssignmentStatus != AssignmentStatus.Rejected) ||
