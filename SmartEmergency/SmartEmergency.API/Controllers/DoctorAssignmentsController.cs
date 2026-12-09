@@ -34,6 +34,30 @@ public sealed class DoctorAssignmentsController : ControllerBase
         return Ok(doctors.Where(x => x.IsActive).ToList());
     }
 
+    [HttpGet("requests/{requestId:long}/doctor-assignments")]
+    public async Task<ActionResult<DoctorAssignmentResultDto?>> GetAssignment(int hospitalId, long requestId, CancellationToken ct)
+    {
+        await EnsureHospitalAccessAsync(hospitalId, ct);
+        var assignment = await _db.CaseDoctorAssignments
+            .AsNoTracking()
+            .Include(x => x.Doctor)
+            .Where(x => x.EmergencyRequestId == requestId &&
+                        x.Doctor.Department.HospitalId == hospitalId &&
+                        x.AssignmentStatus != AssignmentStatus.Cancelled &&
+                        x.AssignmentStatus != AssignmentStatus.Rejected)
+            .OrderByDescending(x => x.AssignedAt)
+            .Select(x => new DoctorAssignmentResultDto
+            {
+                DoctorId = x.DoctorId,
+                DoctorName = x.Doctor.FullName,
+                Specialization = x.Doctor.Specialization,
+                AssignedAt = x.AssignedAt,
+                Status = x.AssignmentStatus
+            })
+            .FirstOrDefaultAsync(ct);
+        return Ok(assignment);
+    }
+
     [HttpPost("requests/{requestId:long}/doctor-assignments")]
     public async Task<IActionResult> AssignDoctor(
         int hospitalId,
@@ -107,4 +131,13 @@ public sealed class AssignDoctorRequest
 {
     [Range(1, int.MaxValue)]
     public int DoctorId { get; set; }
+}
+
+public sealed class DoctorAssignmentResultDto
+{
+    public int DoctorId { get; set; }
+    public string DoctorName { get; set; } = "";
+    public string? Specialization { get; set; }
+    public DateTime AssignedAt { get; set; }
+    public AssignmentStatus Status { get; set; }
 }
