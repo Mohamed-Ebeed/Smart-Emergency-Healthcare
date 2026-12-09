@@ -100,6 +100,22 @@ public class RespondToAssignmentViewModel
     public string? Notes { get; set; }
 }
 
+public class DoctorOptionViewModel
+{
+    public int DoctorId { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? Specialization { get; set; }
+}
+
+public class AssignDoctorViewModel
+{
+    public long RequestId { get; set; }
+    public int HospitalId { get; set; }
+    [Range(1, int.MaxValue, ErrorMessage = "Please choose a doctor.")]
+    public int DoctorId { get; set; }
+    public List<DoctorOptionViewModel> Doctors { get; set; } = new();
+}
+
 public class HospitalAssignmentDetailsViewModel
 {
     public long RequestId { get; set; }
@@ -114,6 +130,8 @@ public class HospitalAssignmentDetailsViewModel
 
     public List<HospitalAssignmentViewModel> Assignments { get; set; } = new();
     public List<AmbulanceAssignmentViewModel> AmbulanceAssignments { get; set; } = new();
+    public List<DoctorOptionViewModel> Doctors { get; set; } = new();
+    public bool HasDoctorAssigned { get; set; }
 
     public HospitalAssignmentViewModel? PendingAssignment => Assignments.FirstOrDefault(a => a.IsPending);
     public HospitalAssignmentViewModel? AcceptedAssignment => Assignments.FirstOrDefault(a => a.IsAccepted);
