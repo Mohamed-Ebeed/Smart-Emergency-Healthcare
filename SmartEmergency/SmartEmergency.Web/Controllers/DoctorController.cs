@@ -34,6 +34,41 @@ public sealed class DoctorController : Controller
     }
 
     [HttpGet]
+    public async Task<IActionResult> Updates(CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(AccessToken))
+            return Unauthorized();
+
+        try
+        {
+            var model = await _api.GetAsync<DoctorDashboardViewModel>("api/doctor/dashboard", AccessToken, ct);
+            if (model is null) return NoContent();
+
+            return Json(new
+            {
+                assignedCases = model.AssignedCases,
+                pendingAssessment = model.PendingAssessment,
+                completedAssessments = model.CompletedAssessments,
+                criticalCases = model.CriticalCases,
+                cases = model.Cases.Select(x => new
+                {
+                    x.EmergencyRequestId,
+                    x.PatientName,
+                    x.EmergencyType,
+                    x.Description,
+                    priority = x.Priority?.ToString() ?? "Unassigned",
+                    status = x.Status.ToString(),
+                    assessmentCompleted = x.AssessmentCompleted
+                })
+            });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Details(long id, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(AccessToken))
