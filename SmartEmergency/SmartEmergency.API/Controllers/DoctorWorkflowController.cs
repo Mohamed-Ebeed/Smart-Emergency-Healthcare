@@ -66,13 +66,12 @@ public sealed class DoctorWorkflowController : ControllerBase
         var doctor = await GetDoctorAsync(ct);
         if (doctor is null) return NotFound("No active doctor profile is linked to this account.");
 
-        var request = await _db.CaseDoctorAssignments
+        var request = await _db.EmergencyRequests
             .AsNoTracking()
-            .Where(x => x.DoctorId == doctor.DoctorId &&
-                        x.EmergencyRequestId == requestId &&
-                        x.AssignmentStatus != AssignmentStatus.Cancelled &&
-                        x.AssignmentStatus != AssignmentStatus.Rejected)
-            .Select(x => x.EmergencyRequest)
+            .Where(x => x.EmergencyRequestId == requestId &&
+                        x.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
+                            a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                            a.AssignmentStatus != AssignmentStatus.Rejected))
             .Include(x => x.Patient).ThenInclude(x => x.MedicalProfile)
             .Include(x => x.Patient).ThenInclude(x => x.PatientChronicDiseases).ThenInclude(x => x.ChronicDisease)
             .Include(x => x.Patient).ThenInclude(x => x.PatientAllergies).ThenInclude(x => x.Allergy)
