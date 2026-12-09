@@ -24,26 +24,51 @@ public sealed class DoctorWorkflowController : ControllerBase
         var doctor = await GetDoctorAsync(ct);
         if (doctor is null) return NotFound("No active doctor profile is linked to this account.");
 
-        var assignments = _db.CaseDoctorAssignments
+        var cases = await _db.EmergencyRequests
             .AsNoTracking()
-            .Where(x => x.DoctorId == doctor.DoctorId &&
-                        x.AssignmentStatus != AssignmentStatus.Cancelled &&
-                        x.AssignmentStatus != AssignmentStatus.Rejected);
-
-        var cases = await assignments
-            .OrderByDescending(x => x.AssignedAt)
-            .Select(x => new DoctorCaseListItemDto
+            .Where(r =>
+                r.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
+                    a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                    a.AssignmentStatus != AssignmentStatus.Rejected) ||
+                r.CaseDepartmentAssignments.Any(a => a.DepartmentId == doctor.DepartmentId &&
+                    a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                    a.AssignmentStatus != AssignmentStatus.Rejected))
+            .OrderByDescending(r => r.CreatedAt)
+            .Select(r => new DoctorCaseListItemDto
             {
-                EmergencyRequestId = x.EmergencyRequestId,
-                PatientId = x.EmergencyRequest.PatientId,
-                PatientName = "Patient #" + x.EmergencyRequest.PatientId,
-                Description = x.EmergencyRequest.Description,
-                EmergencyType = x.EmergencyRequest.EmergencyType == null ? null : x.EmergencyRequest.EmergencyType.Name,
-                Priority = x.EmergencyRequest.Priority,
-                Status = x.EmergencyRequest.CurrentStatus,
-                AssignedAt = x.AssignedAt,
-                AssignmentStatus = x.AssignmentStatus,
-                AssessmentCompleted = x.EmergencyRequest.HospitalCaseAssessments.Any(a => a.AssessedByDoctorId == doctor.DoctorId)
+                EmergencyRequestId = r.EmergencyRequestId,
+                PatientId = r.PatientId,
+                PatientName = "Patient #" + r.PatientId,
+                Description = r.Description,
+                EmergencyType = r.EmergencyType == null ? null : r.EmergencyType.Name,
+                Priority = r.Priority,
+                Status = r.CurrentStatus,
+                AssignedAt = r.CaseDoctorAssignments
+                    .Where(a => a.DoctorId == doctor.DoctorId &&
+                        a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                        a.AssignmentStatus != AssignmentStatus.Rejected)
+                    .Select(a => (DateTime?)a.AssignedAt).FirstOrDefault()
+                    ?? r.CaseDepartmentAssignments
+                        .Where(a => a.DepartmentId == doctor.DepartmentId &&
+                            a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                            a.AssignmentStatus != AssignmentStatus.Rejected)
+                        .Select(a => (DateTime?)a.AssignedAt).FirstOrDefault()
+                    ?? r.CreatedAt,
+                AssignmentStatus = r.CaseDoctorAssignments
+                    .Where(a => a.DoctorId == doctor.DoctorId &&
+                        a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                        a.AssignmentStatus != AssignmentStatus.Rejected)
+                    .Select(a => (AssignmentStatus?)a.AssignmentStatus).FirstOrDefault()
+                    ?? r.CaseDepartmentAssignments
+                        .Where(a => a.DepartmentId == doctor.DepartmentId &&
+                            a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                            a.AssignmentStatus != AssignmentStatus.Rejected)
+                        .Select(a => (AssignmentStatus?)a.AssignmentStatus).FirstOrDefault()
+                    ?? AssignmentStatus.Accepted,
+                IsDepartmentCase = !r.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
+                    a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                    a.AssignmentStatus != AssignmentStatus.Rejected),
+                AssessmentCompleted = r.HospitalCaseAssessments.Any(a => a.AssessedByDoctorId == doctor.DoctorId)
             })
             .ToListAsync(ct);
 
@@ -54,7 +79,7 @@ public sealed class DoctorWorkflowController : ControllerBase
             HospitalName = doctor.Department.Hospital.Name,
             AssignedCases = cases.Count,
             PendingAssessment = cases.Count(x => !x.AssessmentCompleted),
-            CompletedAssessments = cases.Count(x => x.AssessmentCompleted),
+            CompletedAssessments = cases.Count(x => x.AssignmentStatus == AssignmentStatus.Completed),
             CriticalCases = cases.Count(x => x.Priority == Priority.Critical),
             Cases = cases
         });
@@ -69,9 +94,12 @@ public sealed class DoctorWorkflowController : ControllerBase
         var request = await _db.EmergencyRequests
             .AsNoTracking()
             .Where(x => x.EmergencyRequestId == requestId &&
-                        x.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
+                        (x.CaseDoctorAssignments.Any(a => a.DoctorId == doctor.DoctorId &&
                             a.AssignmentStatus != AssignmentStatus.Cancelled &&
-                            a.AssignmentStatus != AssignmentStatus.Rejected))
+                            a.AssignmentStatus != AssignmentStatus.Rejected) ||
+                         x.CaseDepartmentAssignments.Any(a => a.DepartmentId == doctor.DepartmentId &&
+                            a.AssignmentStatus != AssignmentStatus.Cancelled &&
+                            a.AssignmentStatus != AssignmentStatus.Rejected)))
             .Include(x => x.Patient).ThenInclude(x => x.MedicalProfile)
             .Include(x => x.Patient).ThenInclude(x => x.PatientChronicDiseases).ThenInclude(x => x.ChronicDisease)
             .Include(x => x.Patient).ThenInclude(x => x.PatientAllergies).ThenInclude(x => x.Allergy)
@@ -115,6 +143,7 @@ public sealed class DoctorWorkflowController : ControllerBase
                 .Select(x => new DoctorTreatmentDto { DoctorName = x.Doctor == null ? null : x.Doctor.FullName, Details = x.TreatmentDetails, RecordedAt = x.RecordedAt }).ToList(),
             Assessments = request.HospitalCaseAssessments.OrderByDescending(x => x.AssessedAt)
                 .Select(x => new DoctorAssessmentDto { DoctorName = x.AssessedByDoctor.FullName, Priority = x.AssessedPriority, Notes = x.AssessmentNotes, AssessedAt = x.AssessedAt }).ToList(),
+            CanEdit = await _db.CaseDoctorAssignments.AnyAsync(x => x.DoctorId == doctor.DoctorId && x.EmergencyRequestId == requestId && x.AssignmentStatus != AssignmentStatus.Cancelled && x.AssignmentStatus != AssignmentStatus.Rejected, ct),
             IsCompleted = await _db.CaseDoctorAssignments.AnyAsync(x => x.DoctorId == doctor.DoctorId &&
                 x.EmergencyRequestId == requestId && x.AssignmentStatus == AssignmentStatus.Completed, ct)
         });
