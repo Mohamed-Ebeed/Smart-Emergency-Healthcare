@@ -7,5 +7,6 @@
         Rejected,
         Cancelled,
         Completed
+        Completed
     }
 }
