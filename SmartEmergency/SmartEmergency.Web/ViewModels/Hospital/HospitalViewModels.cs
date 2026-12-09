@@ -162,6 +162,7 @@ public class HospitalAssignmentDetailsViewModel
     public List<AmbulanceAssignmentViewModel> AmbulanceAssignments { get; set; } = new();
     public List<DoctorOptionViewModel> Doctors { get; set; } = new();
     public bool HasDoctorAssigned { get; set; }
+    public bool DoctorAssignedElsewhere { get; set; }
     public string? CurrentDoctorName { get; set; }
     public string? CurrentDoctorSpecialization { get; set; }
     public DateTime? DoctorAssignedAt { get; set; }
