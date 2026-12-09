@@ -1,0 +1,50 @@
+@model SmartEmergency.Web.ViewModels.Doctor.DoctorDashboardViewModel
+@using SmartEmergency.Domain.Enums
+@{
+    ViewData["Title"] = "Doctor Dashboard";
+}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Doctor Dashboard</h1>
+        <p class="text-muted mb-0">@Model.DoctorName · @Model.DepartmentName · @Model.HospitalName</p>
+    </div>
+    <span class="badge bg-primary-subtle text-primary fs-6">Doctor Workspace</span>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Assigned Cases</div><div class="display-6 fw-semibold">@Model.AssignedCases</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Pending Assessment</div><div class="display-6 fw-semibold">@Model.PendingAssessment</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Completed Assessments</div><div class="display-6 fw-semibold">@Model.CompletedAssessments</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Critical Cases</div><div class="display-6 fw-semibold text-danger">@Model.CriticalCases</div></div></div></div>
+</div>
+<div class="card">
+    <div class="card-header bg-white py-3"><h2 class="h5 mb-0">My Assigned Cases</h2></div>
+    @if (Model.Cases.Count == 0)
+    {
+        <div class="card-body text-center py-5">
+            <h3 class="h6">No cases assigned yet</h3>
+            <p class="text-muted mb-0">Cases assigned to your doctor profile will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Case</th><th>Patient</th><th>Emergency</th><th>Priority</th><th>Status</th><th>Assessment</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Cases)
+                {
+                    <tr>
+                        <td>#@item.EmergencyRequestId</td>
+                        <td>@item.PatientName</td>
+                        <td>@(item.EmergencyType ?? "Not specified")<div class="small text-muted text-truncate" style="max-width:220px">@item.Description</div></td>
+                        <td><span class="badge @(item.Priority == Priority.Critical ? "bg-danger" : item.Priority == Priority.High ? "bg-warning text-dark" : "bg-secondary")">@(item.Priority?.ToString() ?? "Unassigned")</span></td>
+                        <td>@item.Status</td>
+                        <td>@(item.AssessmentCompleted ? "Assessment saved" : "Pending")</td>
+                        <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@item.EmergencyRequestId">Open case</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
