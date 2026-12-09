@@ -100,7 +100,7 @@ public sealed class DoctorAssignmentsController : ControllerBase
             if (existingAssignment.DoctorId == doctor.DoctorId)
                 return Conflict("This doctor is already assigned to the case.");
 
-            return Conflict("This case already has an active doctor assignment. Cancel the previous assignment before reassigning.");
+            return Conflict("This case already has an active doctor assignment.");
         }
 
         _db.CaseDoctorAssignments.Add(new CaseDoctorAssignment
