@@ -13,7 +13,7 @@
 <div class="row g-3 mb-4">
     <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Assigned Cases</div><div class="display-6 fw-semibold" id="assignedCasesCount">@Model.AssignedCases</div></div></div></div>
     <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Pending Assessment</div><div class="display-6 fw-semibold" id="pendingAssessmentCount">@Model.PendingAssessment</div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Completed Assessments</div><div class="display-6 fw-semibold" id="completedAssessmentsCount">@Model.CompletedAssessments</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Completed Work</div><div class="display-6 fw-semibold" id="completedAssessmentsCount">@Model.CompletedAssessments</div></div></div></div>
     <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Critical Cases</div><div class="display-6 fw-semibold text-danger" id="criticalCasesCount">@Model.CriticalCases</div></div></div></div>
 </div>
 <div class="card">
@@ -36,7 +36,7 @@
                         <td>@(item.EmergencyType ?? "Not specified")<div class="small text-muted text-truncate" style="max-width:220px">@item.Description</div></td>
                         <td><span class="badge @(item.Priority == Priority.Critical ? "bg-danger" : item.Priority == Priority.High ? "bg-warning text-dark" : "bg-secondary")">@(item.Priority?.ToString() ?? "Unassigned")</span></td>
                         <td>@item.Status</td>
-                        <td>@(item.AssessmentCompleted ? "Assessment saved" : "Pending")</td>
+                        <td>@(item.IsDepartmentCase ? "Department queue" : item.AssessmentCompleted ? "Assessment saved" : "Pending")</td>
                         <td><a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@item.EmergencyRequestId">Open case</a></td>
                     </tr>
                 }
@@ -94,7 +94,7 @@
                 }
                 cell(row, item.priority);
                 cell(row, item.status);
-                cell(row, item.assessmentCompleted ? 'Assessment saved' : 'Pending');
+                cell(row, item.isDepartmentCase ? 'Department queue' : item.assessmentCompleted ? 'Assessment saved' : 'Pending');
                 const action = document.createElement('td');
                 const link = document.createElement('a');
                 link.className = 'btn btn-sm btn-outline-primary';
