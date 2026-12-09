@@ -88,6 +88,52 @@
         </div>
     </div>
 
+    @* ============ Doctor assignment ============ *@
+    <div class="card se-card border-0 mb-4 se-fade">
+        <div class="se-panel-head">
+            <span class="se-head-icon se-soft-success"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></span>
+            <span class="fw-semibold">Doctor assignment</span>
+        </div>
+        <div class="card-body p-4">
+            @if (Model.AcceptedAssignment is null)
+            {
+                <p class="text-muted mb-0">The hospital must accept this request before assigning a doctor.</p>
+            }
+            else if (Model.HasDoctorAssigned)
+            {
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <div><div class="fw-semibold">@Model.CurrentDoctorName</div><div class="small text-muted">@(Model.CurrentDoctorSpecialization ?? "Doctor")</div></div>
+                    <span class="badge rounded-pill bg-success-subtle text-success-emphasis align-self-start">Assigned</span>
+                </div>
+                <div class="small text-muted mt-2">Assigned at: @Model.DoctorAssignedAt?.ToLocalTime().ToString("g")</div>
+                <p class="small text-muted mt-2 mb-0">The doctor can now open this case from their Doctor Dashboard.</p>
+            }
+            else if (Model.Doctors.Count == 0)
+            {
+                <p class="text-muted mb-0">No active doctors are registered for this hospital yet.</p>
+            }
+            else
+            {
+                <form asp-action="AssignDoctor" method="post" class="row g-3 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="RequestId" value="@Model.RequestId" />
+                    <input type="hidden" name="HospitalId" value="@Model.AcceptedAssignment.HospitalId" />
+                    <div class="col-md-8">
+                        <label class="form-label" for="DoctorId">Choose a doctor</label>
+                        <select class="form-select" id="DoctorId" name="DoctorId" required>
+                            <option value="">Select doctor...</option>
+                            @foreach (var doctor in Model.Doctors)
+                            {
+                                <option value="@doctor.DoctorId">@doctor.FullName @(string.IsNullOrWhiteSpace(doctor.Specialization) ? "" : "— " + doctor.Specialization)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4"><button type="submit" class="btn btn-primary w-100">Assign Doctor</button></div>
+                </form>
+            }
+        </div>
+    </div>
+
     @* ============ Ambulance + paramedic ============ *@
     <div class="card se-card border-0 mb-4 se-fade">
         <div class="se-panel-head">
