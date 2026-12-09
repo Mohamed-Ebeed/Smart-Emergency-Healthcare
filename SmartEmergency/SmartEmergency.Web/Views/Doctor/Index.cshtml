@@ -11,10 +11,10 @@
     <span class="badge bg-primary-subtle text-primary fs-6">Doctor Workspace</span>
 </div>
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Assigned Cases</div><div class="display-6 fw-semibold">@Model.AssignedCases</div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Pending Assessment</div><div class="display-6 fw-semibold">@Model.PendingAssessment</div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Completed Assessments</div><div class="display-6 fw-semibold">@Model.CompletedAssessments</div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Critical Cases</div><div class="display-6 fw-semibold text-danger">@Model.CriticalCases</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Assigned Cases</div><div class="display-6 fw-semibold" id="assignedCasesCount">@Model.AssignedCases</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Pending Assessment</div><div class="display-6 fw-semibold" id="pendingAssessmentCount">@Model.PendingAssessment</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Completed Assessments</div><div class="display-6 fw-semibold" id="completedAssessmentsCount">@Model.CompletedAssessments</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Critical Cases</div><div class="display-6 fw-semibold text-danger" id="criticalCasesCount">@Model.CriticalCases</div></div></div></div>
 </div>
 <div class="card">
     <div class="card-header bg-white py-3"><h2 class="h5 mb-0">My Assigned Cases</h2></div>
@@ -47,4 +47,70 @@
             </table>
         </div>
     }
-</div>
+</div>\n\n
+@section Scripts {
+<script>
+(() => {
+    const refreshUrl = '@Url.Action("Updates", "Doctor")';
+    const body = document.getElementById('doctorCasesBody');
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    };
+    const cell = (row, value) => {
+        const td = document.createElement('td');
+        td.textContent = value ?? '';
+        row.appendChild(td);
+        return td;
+    };
+    async function refreshDoctorDashboard() {
+        try {
+            const response = await fetch(refreshUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) return;
+            const data = await response.json();
+            setText('assignedCasesCount', data.assignedCases);
+            setText('pendingAssessmentCount', data.pendingAssessment);
+            setText('completedAssessmentsCount', data.completedAssessments);
+            setText('criticalCasesCount', data.criticalCases);
+            if (!body) return;
+            body.replaceChildren();
+            if (!data.cases || data.cases.length === 0) {
+                const row = document.createElement('tr');
+                const td = cell(row, 'No cases assigned yet.');
+                td.colSpan = 7;
+                td.className = 'text-center text-muted py-4';
+                body.appendChild(row);
+                return;
+            }
+            data.cases.forEach(item => {
+                const row = document.createElement('tr');
+                cell(row, '#' + item.emergencyRequestId);
+                cell(row, item.patientName);
+                const emergency = cell(row, item.emergencyType || 'Not specified');
+                if (item.description) {
+                    const description = document.createElement('div');
+                    description.className = 'small text-muted text-truncate';
+                    description.style.maxWidth = '220px';
+                    description.textContent = item.description;
+                    emergency.appendChild(description);
+                }
+                cell(row, item.priority);
+                cell(row, item.status);
+                cell(row, item.assessmentCompleted ? 'Assessment saved' : 'Pending');
+                const action = document.createElement('td');
+                const link = document.createElement('a');
+                link.className = 'btn btn-sm btn-outline-primary';
+                link.href = '/Doctor/Details/' + encodeURIComponent(item.emergencyRequestId);
+                link.textContent = 'Open case';
+                action.appendChild(link);
+                row.appendChild(action);
+                body.appendChild(row);
+            });
+        } catch (_) {
+            // Keep the last successfully rendered data if the API is temporarily unavailable.
+        }
+    }
+    window.setInterval(refreshDoctorDashboard, 15000);
+})();
+</script>
+}\n
