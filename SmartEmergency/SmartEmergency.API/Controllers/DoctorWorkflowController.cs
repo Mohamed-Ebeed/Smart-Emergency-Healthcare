@@ -258,6 +258,7 @@ public class DoctorCaseListItemDto
     public DateTime AssignedAt { get; set; }
     public AssignmentStatus AssignmentStatus { get; set; }
     public bool AssessmentCompleted { get; set; }
+    public bool IsDepartmentCase { get; set; }
 }
 
 public sealed class DoctorCaseDetailsDto : DoctorCaseListItemDto
@@ -277,6 +278,7 @@ public sealed class DoctorCaseDetailsDto : DoctorCaseListItemDto
     public List<DoctorTreatmentDto> Treatments { get; set; } = new();
     public List<DoctorAssessmentDto> Assessments { get; set; } = new();
     public bool IsCompleted { get; set; }
+    public bool CanEdit { get; set; }
 }
 
 public sealed class DoctorTimelineItemDto
