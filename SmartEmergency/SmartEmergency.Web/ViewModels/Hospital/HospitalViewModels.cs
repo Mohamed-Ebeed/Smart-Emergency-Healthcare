@@ -132,6 +132,9 @@ public class HospitalAssignmentDetailsViewModel
     public List<AmbulanceAssignmentViewModel> AmbulanceAssignments { get; set; } = new();
     public List<DoctorOptionViewModel> Doctors { get; set; } = new();
     public bool HasDoctorAssigned { get; set; }
+    public string? CurrentDoctorName { get; set; }
+    public string? CurrentDoctorSpecialization { get; set; }
+    public DateTime? DoctorAssignedAt { get; set; }
 
     public HospitalAssignmentViewModel? PendingAssignment => Assignments.FirstOrDefault(a => a.IsPending);
     public HospitalAssignmentViewModel? AcceptedAssignment => Assignments.FirstOrDefault(a => a.IsAccepted);
