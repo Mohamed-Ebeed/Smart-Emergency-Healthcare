@@ -9,6 +9,7 @@
         User.IsInRole("Operator") ? ("Operator", "Requests") :
         User.IsInRole("HospitalStaff") ? ("Hospital", "Index") :
         User.IsInRole("Paramedic") ? ("Paramedic", "Index") :
+        User.IsInRole("Doctor") ? ("Doctor", "Index") :
         ("Patient", "Index");
 }
 
