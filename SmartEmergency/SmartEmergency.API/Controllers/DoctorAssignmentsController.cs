@@ -1,0 +1,110 @@
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SmartEmergency.Application.Common.Interfaces;
+using SmartEmergency.Application.Hospitals.DTOs;
+using SmartEmergency.Application.Hospitals.Interfaces;
+using SmartEmergency.Domain.Common;
+using SmartEmergency.Domain.Entities;
+using SmartEmergency.Domain.Enums;
+
+namespace SmartEmergency.API.Controllers;
+
+[ApiController]
+[Route("api/hospitals/{hospitalId:int}")]
+[Authorize(Roles = Roles.HospitalStaff + "," + Roles.Admin)]
+public sealed class DoctorAssignmentsController : ControllerBase
+{
+    private readonly IAppDbContext _db;
+    private readonly IStaffProfileService _staff;
+
+    public DoctorAssignmentsController(IAppDbContext db, IStaffProfileService staff)
+    {
+        _db = db;
+        _staff = staff;
+    }
+
+    [HttpGet("doctors")]
+    public async Task<ActionResult<List<DoctorProfileDto>>> GetDoctors(int hospitalId, CancellationToken ct)
+    {
+        await EnsureHospitalAccessAsync(hospitalId, ct);
+        var doctors = await _staff.GetDoctorsByHospitalAsync(hospitalId, ct);
+        return Ok(doctors.Where(x => x.IsActive).ToList());
+    }
+
+    [HttpPost("requests/{requestId:long}/doctor-assignments")]
+    public async Task<IActionResult> AssignDoctor(
+        int hospitalId,
+        long requestId,
+        [FromBody] AssignDoctorRequest body,
+        CancellationToken ct)
+    {
+        await EnsureHospitalAccessAsync(hospitalId, ct);
+
+        var doctor = await _db.Doctors
+            .Include(x => x.Department)
+            .FirstOrDefaultAsync(x => x.DoctorId == body.DoctorId &&
+                                      x.IsActive &&
+                                      x.Department.HospitalId == hospitalId &&
+                                      x.Department.IsActive, ct);
+        if (doctor is null)
+            return BadRequest("Select an active doctor from this hospital.");
+
+        var acceptedHospitalAssignment = await _db.EmergencyHospitalAssignments.AnyAsync(x =>
+            x.EmergencyRequestId == requestId &&
+            x.HospitalId == hospitalId &&
+            x.AssignmentStatus == AssignmentStatus.Accepted, ct);
+        if (!acceptedHospitalAssignment)
+            return Conflict("Your hospital must accept the emergency request before assigning a doctor.");
+
+        var requestExists = await _db.EmergencyRequests.AnyAsync(x => x.EmergencyRequestId == requestId, ct);
+        if (!requestExists) return NotFound("Emergency request not found.");
+
+        var existingAssignment = await _db.CaseDoctorAssignments.FirstOrDefaultAsync(x =>
+            x.EmergencyRequestId == requestId &&
+            x.AssignmentStatus != AssignmentStatus.Cancelled &&
+            x.AssignmentStatus != AssignmentStatus.Rejected, ct);
+
+        if (existingAssignment is not null)
+        {
+            if (existingAssignment.DoctorId == doctor.DoctorId)
+                return Conflict("This doctor is already assigned to the case.");
+
+            return Conflict("This case already has an active doctor assignment. Cancel the previous assignment before reassigning.");
+        }
+
+        _db.CaseDoctorAssignments.Add(new CaseDoctorAssignment
+        {
+            EmergencyRequestId = requestId,
+            DoctorId = doctor.DoctorId,
+            AssignedByUserId = User.FindFirstValue(ClaimTypes.NameIdentifier),
+            AssignedAt = DateTime.UtcNow,
+            AssignmentStatus = AssignmentStatus.Accepted
+        });
+
+        await _db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private async Task EnsureHospitalAccessAsync(int hospitalId, CancellationToken ct)
+    {
+        var hospitalExists = await _db.Hospitals.AnyAsync(x => x.HospitalId == hospitalId && x.IsActive, ct);
+        if (!hospitalExists) throw new KeyNotFoundException("Hospital not found or inactive.");
+
+        if (User.IsInRole(Roles.Admin)) return;
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var belongsToHospital = await _db.HospitalStaffs.AnyAsync(x =>
+            x.UserId == userId && x.HospitalId == hospitalId && x.IsActive, ct);
+
+        if (!belongsToHospital) throw new UnauthorizedAccessException("You can only assign doctors for your own hospital.");
+    }
+}
+
+public sealed class AssignDoctorRequest
+{
+    [Range(1, int.MaxValue)]
+    public int DoctorId { get; set; }
+}
