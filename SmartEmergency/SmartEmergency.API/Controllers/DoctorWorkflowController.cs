@@ -143,6 +143,7 @@ public sealed class DoctorWorkflowController : ControllerBase
                 .Select(x => new DoctorTreatmentDto { DoctorName = x.Doctor == null ? null : x.Doctor.FullName, Details = x.TreatmentDetails, RecordedAt = x.RecordedAt }).ToList(),
             Assessments = request.HospitalCaseAssessments.OrderByDescending(x => x.AssessedAt)
                 .Select(x => new DoctorAssessmentDto { DoctorName = x.AssessedByDoctor.FullName, Priority = x.AssessedPriority, Notes = x.AssessmentNotes, AssessedAt = x.AssessedAt }).ToList(),
+            AssessmentCompleted = request.HospitalCaseAssessments.Any(x => x.AssessedByDoctorId == doctor.DoctorId),
             CanEdit = await _db.CaseDoctorAssignments.AnyAsync(x => x.DoctorId == doctor.DoctorId && x.EmergencyRequestId == requestId && x.AssignmentStatus != AssignmentStatus.Cancelled && x.AssignmentStatus != AssignmentStatus.Rejected, ct),
             IsCompleted = await _db.CaseDoctorAssignments.AnyAsync(x => x.DoctorId == doctor.DoctorId &&
                 x.EmergencyRequestId == requestId && x.AssignmentStatus == AssignmentStatus.Completed, ct)
