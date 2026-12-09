@@ -26,6 +26,7 @@ public class DoctorCaseListItemViewModel
     public DateTime AssignedAt { get; set; }
     public AssignmentStatus AssignmentStatus { get; set; }
     public bool AssessmentCompleted { get; set; }
+    public bool IsDepartmentCase { get; set; }
 }
 
 public sealed class DoctorCaseDetailsViewModel : DoctorCaseListItemViewModel
@@ -45,6 +46,7 @@ public sealed class DoctorCaseDetailsViewModel : DoctorCaseListItemViewModel
     public List<DoctorTreatmentViewModel> Treatments { get; set; } = new();
     public List<DoctorAssessmentViewModel> Assessments { get; set; } = new();
     public bool IsCompleted { get; set; }
+    public bool CanEdit { get; set; }
 }
 
 public sealed class DoctorTimelineItemViewModel
