@@ -42,8 +42,8 @@ SmartEmergency/
 ## Documents
 - `Project Planning & Documentation/` -> proposal, plan, task assignment, risks, KPIs, literature review
 - `Requirements/` -> stakeholders, user stories, use cases, functional and non-functional requirements
-- `System Analysis & Design/` -> use case diagram, architecture, ERD, database schema, class, sequence, state, DFD, activity, component and deployment diagrams, UI/UX guidelines
-- `Final Presentation & Reports/` -> user manual, technical documentation, presentation and infographic
+- `System Analysis & Design/` -> use case diagram, architecture, ERD, database schema, class, sequence and state diagrams
+- `Final Docs/` -> testing report (test plan, test cases, bug reports), user manual, technical documentation, UI/UX guidelines, extra diagrams (DFD, activity, component, deployment), presentation and infographic
 
 ## How to run
 You need Visual Studio 2026, .NET 10 SDK and SQL Server.
