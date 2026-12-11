@@ -7,14 +7,16 @@ A system for handling medical emergencies. The patient sends a request from the 
 ## Team
 - Mohamed Ahmed Mahmoud Ebeed (Team Leader)
 - Omar Mohamed Hamza
-- Abdelrhman
-- Doha
+- Abdelrhman Ahmed Ibrahim
+- Doha Mohamed Osman
+- Ahmed Ali
 
 ## Features
 - Patient: register/login (also with Google), profile, medical info (diseases, allergies, medications, emergency contacts), create emergency request, follow request status
 - Operator: view all requests, AI triage suggestion with Gemini (needs approval), send request to a hospital
 - Hospital staff: accept/reject requests, assign ambulance and paramedic, manage ambulances
 - Paramedic: see current mission, update status step by step, send live location, see patient medical info during the mission
+- Doctor: see assigned cases and the department queue, save the assessment and treatment notes, mark the case complete
 - Admin: create staff accounts and manage users
 - Live updates using SignalR + SMS notifications using Twilio (optional)
 
@@ -37,7 +39,11 @@ SmartEmergency/
   SmartEmergency.API             -> controllers, JWT, SignalR hub
   SmartEmergency.Web             -> MVC website (calls the API)
 ```
-The requirements, diagrams (ERD, class diagram, etc.) and planning files are in the other folders of the repo.
+## Documents
+- `Project Planning & Documentation/` -> proposal, plan, task assignment, risks, KPIs, literature review
+- `Requirements/` -> stakeholders, user stories, use cases, functional and non-functional requirements
+- `System Analysis & Design/` -> use case diagram, architecture, ERD, database schema, class, sequence, state, DFD, activity, component and deployment diagrams, UI/UX guidelines
+- `Final Presentation & Reports/` -> user manual, technical documentation, presentation and infographic
 
 ## How to run
 You need Visual Studio 2026, .NET 10 SDK and SQL Server.
@@ -71,3 +77,4 @@ If login keeps saying "Invalid email or password" even with the right password, 
 All endpoints are in [API_Documentation.md](API_Documentation.md), or open Swagger while the API is running.
 
 Please don't push any keys or passwords, keep them in User Secrets.
+
